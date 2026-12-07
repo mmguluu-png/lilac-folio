@@ -1647,7 +1647,56 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
   color: var(--gold-pill-ink);
   border: 1px solid var(--gold-line);
   max-width: 100%;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.3;
+}
+
+.yt-video-box {
+  background: var(--bar-box-bg);
+  border: 1.5px solid var(--border-warm);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.yt-video-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--lilac-deep);
+  margin-bottom: 9px;
+}
+.yt-video-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.yt-video-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-warm);
+  text-decoration: none;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.yt-video-row:hover {
+  border-color: var(--lilac);
+  transform: translateY(-1px);
+}
+.yt-video-title {
+  flex: 1;
+  min-width: 180px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.38;
 }
 
 .weather-tap-card {
@@ -1704,6 +1753,240 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
   .vbar-row { grid-template-columns: 86px 1fr 64px; gap: 8px; }
   .indicator-grid { grid-template-columns: 1fr 1fr; }
 }
+/* ---------------- v23 Live Data-Driven Motion Graphics ---------------- */
+.motion-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  border: 1.5px solid var(--border-warm);
+  padding: 16px 16px 14px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-card);
+}
+.motion-sunny { background: linear-gradient(135deg, #fff9ec 0%, #f5f0ff 55%, #eefaf4 100%); }
+.motion-rainy { background: linear-gradient(135deg, #f3ecfc 0%, #efe8f7 55%, #f9eef4 100%); }
+.motion-calm  { background: linear-gradient(135deg, #f9f4eb 0%, #f3ecfc 100%); }
+body.theme-twilight .motion-sunny { background: linear-gradient(135deg, #2d293e 0%, #26353a 100%); }
+body.theme-twilight .motion-rainy { background: linear-gradient(135deg, #2a243d 0%, #34263b 100%); }
+body.theme-twilight .motion-calm  { background: linear-gradient(135deg, #2b273a 0%, #2f2a42 100%); }
+
+.motion-sky-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.motion-stage-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.motion-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.motion-mascot {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  background: color-mix(in srgb, var(--card-bg) 88%, transparent);
+  border: 1.5px solid var(--border-warm);
+  border-radius: 16px;
+  padding: 3px;
+  animation: kawaiiBob 3.2s ease-in-out infinite;
+}
+
+.motion-title {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+
+.motion-spx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card-bg) 92%, transparent);
+  border: 1.5px solid var(--border-warm);
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.motion-pulse-dot, .tape-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.motion-pulse-dot { animation: dotPulse 2s ease-in-out infinite; }
+.dot-mint { background: #24946c; }
+.dot-coral { background: #d4586a; }
+
+.motion-dials {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.motion-dial-card {
+  background: color-mix(in srgb, var(--card-bg) 92%, transparent);
+  border: 1.5px solid var(--border-warm);
+  border-radius: 16px;
+  padding: 10px 8px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.motion-dial-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--lilac);
+}
+.motion-dial-val {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: center;
+}
+.motion-dial-lbl {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* Slow Kawaii Live Ticker Ribbon */
+.ticker-tape-wrap {
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--card-bg);
+  border: 1.5px solid var(--border-warm);
+  padding: 6px 0;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-card);
+}
+.ticker-tape-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  animation: tapeGlide 38s linear infinite;
+}
+.ticker-tape-wrap:hover .ticker-tape-track,
+.ticker-tape-wrap:active .ticker-tape-track {
+  animation-play-state: paused;
+}
+.tape-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--bar-box-bg);
+  border: 1px solid var(--border-warm);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tape-chip:hover { border-color: var(--lilac); }
+
+/* Motion Keyframes */
+@keyframes kawaiiBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes dotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.45); opacity: 0.55; }
+}
+@keyframes skyCloudDrift {
+  0%, 100% { transform: translateX(0px); }
+  50% { transform: translateX(18px); }
+}
+@keyframes skyRainDrop {
+  0% { transform: translate(0, -6px); opacity: 0; }
+  35% { opacity: 0.65; }
+  100% { transform: translate(-8px, 16px); opacity: 0; }
+}
+@keyframes sunRotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes needleSweep {
+  from { transform: rotate(-75deg); }
+  to { transform: rotate(var(--target-deg, 0deg)); }
+}
+@keyframes ringReveal {
+  from { stroke-dashoffset: 163.36; }
+}
+@keyframes ekgDraw {
+  from { stroke-dasharray: 160; stroke-dashoffset: 160; }
+  to { stroke-dasharray: 160; stroke-dashoffset: 0; }
+}
+@keyframes barGrow {
+  from { transform: scaleX(0); transform-origin: left center; }
+  to { transform: scaleX(1); transform-origin: left center; }
+}
+@keyframes starTwinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.92); }
+}
+@keyframes tapeGlide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.sky-cloud-slow { animation: skyCloudDrift 9s ease-in-out infinite; }
+.sky-cloud-fast { animation: skyCloudDrift 6.5s ease-in-out infinite reverse; }
+.sky-sun-spin   { animation: sunRotate 26s linear infinite; }
+.sky-rain-fall  { animation: skyRainDrop 1.9s linear infinite; }
+.sky-rain-fall-2 { animation: skyRainDrop 2.3s linear 0.9s infinite; }
+.sky-star-twinkle { animation: starTwinkle 2.4s ease-in-out infinite; }
+.sky-star-twinkle-2 { animation: starTwinkle 3.1s ease-in-out 0.8s infinite; }
+.vix-needle-swing { animation: needleSweep 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.motion-ring-arc { animation: ringReveal 1.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.motion-ekg-line { animation: ekgDraw 1.2s ease-out forwards; }
+.motion-halo { animation: dotPulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.kchart-star-twinkle { animation: starTwinkle 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.pulse-mascot { animation: kawaiiBob 3.6s ease-in-out infinite; }
+.vbar-fill { animation: barGrow 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (max-width: 600px) {
+  .motion-stage { padding: 12px 12px 10px; }
+  .motion-mascot { width: 46px; height: 46px; }
+  .motion-title { font-size: 1.06rem; }
+  .motion-dials { gap: 7px; }
+  .motion-dial-card { padding: 8px 4px; }
+  .motion-dial-val { font-size: 0.74rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

@@ -164,6 +164,7 @@
       <svg width="96" height="40" viewBox="0 0 96 40" aria-hidden="true">
         <path d="M6,37 L48,7 L90,37 Z" fill="rgba(139,111,214,0.18)" stroke="#8b6fd6" stroke-width="1.6" stroke-linejoin="round" />
         <path d="M36,15 L48,7 L60,15 L53,13 L48,16 L43,13 Z" fill="#ffffff" opacity="0.88" />
+        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="8" fill="${dotCol}" opacity="0.22" class="motion-halo" />
         <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.8" fill="${dotCol}" stroke="#ffffff" stroke-width="1.8" />
       </svg>
     `;
@@ -181,7 +182,7 @@
         <path d="M20,34 A24,24 0 0,1 30,14" fill="none" stroke="#85bce8" stroke-width="6.5" stroke-linecap="round" />
         <path d="M30,14 A24,24 0 0,1 58,14" fill="none" stroke="#74d4ae" stroke-width="6.5" />
         <path d="M58,14 A24,24 0 0,1 68,34" fill="none" stroke="#f095a6" stroke-width="6.5" stroke-linecap="round" />
-        <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#4a372c" stroke-width="2.4" stroke-linecap="round" />
+        <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#4a372c" stroke-width="2.4" stroke-linecap="round" class="motion-needle" />
         <circle cx="${cx}" cy="${cy}" r="3.6" fill="#cfa349" stroke="#4a372c" stroke-width="1.2" />
       </svg>
     `;
@@ -274,7 +275,7 @@
           <img src="./assets/stickers/mascots/cat_detective.png" style="width:56px;height:56px;object-fit:contain;" />
           <div>
             <h2 style="font-family:var(--font-display);font-size:1.25rem;">Live Data Proof & Auto-Sync Status</h2>
-            <p class="section-subtitle">v21 · Real numbers only · Automatic Phone Sync</p>
+            <p class="section-subtitle">v23 · Real numbers only · Automatic Phone Sync</p>
           </div>
         </div>
         <div class="analyst-story-card">
@@ -304,8 +305,178 @@
     });
   }
 
+  // ---------------- LIVE MOTION GRAPHICS STAGE & TICKER TAPE (Auto-Updates with Market Data!) ----------------
+  function renderMotionStage() {
+    const stageEl = document.getElementById('motionWeatherStage');
+    const tapeEl = document.getElementById('liveTickerTape');
+    const spx = QUOTES['^GSPC'];
+    const vix = QUOTES['^VIX'];
+    const spxPct = spx && spx.dayPct != null ? Number(spx.dayPct) : 0;
+    const vixVal = vix && vix.price != null ? Number(vix.price) : 18;
+
+    const rhSyms = ['VOO','VTI','VXUS','QQQM','SCHD','SPMO','SMH','VNQ','GLDM','SGOV','PLTR','TSLA','GOOGL','ISRG','NFLX','SOFI','APLD','MDLN','IREN','BNGO'];
+    let greenCnt = 0, totalCnt = 0;
+    rhSyms.forEach((s) => {
+      const q = QUOTES[s];
+      if (q && q.dayPct != null) {
+        totalCnt++;
+        if (q.dayPct >= 0) greenCnt++;
+      }
+    });
+    const greenRatio = totalCnt ? greenCnt / totalCnt : 0.5;
+
+    // Choose living sky mood purely from real live S&P 500 + VIX data!
+    const skyMode = spxPct >= 0.3 ? 'sunny' : spxPct <= -0.3 ? 'rainy' : 'calm';
+    const skyTitle = skyMode === 'sunny' ? 'Sunny Uptrend' : skyMode === 'rainy' ? 'Cozy Pullback' : 'Calm Breeze';
+    const skyMascot = skyMode === 'sunny'
+      ? './assets/stickers/mascots/shiba_uptrend.png'
+      : skyMode === 'rainy'
+        ? './assets/stickers/mascots/cat_detective.png'
+        : './assets/stickers/mascots/girl_magnifier.png';
+
+    // VIX Speedometer Needle Angle (-75deg calm -> +75deg fearful)
+    const vixClamped = Math.max(10, Math.min(40, vixVal));
+    const vixDeg = -75 + ((vixClamped - 10) / 30) * 150;
+    const vixMood = vixVal < 18 ? 'Calm' : vixVal < 25 ? 'Breezy' : 'Windy';
+
+    // Green vs Red Mood Ring circumference (r=26 => C=163.36)
+    const ringC = 163.36;
+    const greenDash = (ringC * greenRatio).toFixed(1);
+
+    // Animated SVG Sky Scene (Sun + drifting clouds OR soft lavender rain + drifting clouds)
+    const skyArtSvg = skyMode === 'sunny'
+      ? `
+        <svg class="motion-sky-svg" viewBox="0 0 360 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <g class="sky-sun-spin" style="transform-origin: 300px 34px;">
+            <circle cx="300" cy="34" r="17" fill="#fbd778" />
+            <g stroke="#f4bd4f" stroke-width="2.6" stroke-linecap="round">
+              <line x1="300" y1="8" x2="300" y2="13" /><line x1="300" y1="55" x2="300" y2="60" />
+              <line x1="274" y1="34" x2="279" y2="34" /><line x1="321" y1="34" x2="326" y2="34" />
+              <line x1="281" y1="15" x2="285" y2="19" /><line x1="315" y1="49" x2="319" y2="53" />
+              <line x1="319" y1="15" x2="315" y2="19" /><line x1="285" y1="49" x2="281" y2="53" />
+            </g>
+          </g>
+          <g class="sky-cloud-slow" opacity="0.88">
+            <path d="M36,54 a14,14 0 0,1 26,-6 a16,16 0 0,1 30,4 a11,11 0 0,1 -2,22 h-52 a11,11 0 0,1 -2,-20 z" fill="#ffffff" />
+          </g>
+          <g class="sky-cloud-fast" opacity="0.72">
+            <path d="M180,34 a11,11 0 0,1 20,-4 a13,13 0 0,1 23,3 a9,9 0 0,1 -1,17 h-40 a9,9 0 0,1 -2,-16 z" fill="#fffaf0" />
+          </g>
+          <path class="sky-wave-draw" d="M12,92 Q68,78 120,84 T230,66 T348,46" fill="none" stroke="#24946c" stroke-width="3" stroke-linecap="round" opacity="0.55" />
+        </svg>
+      `
+      : skyMode === 'rainy'
+        ? `
+          <svg class="motion-sky-svg" viewBox="0 0 360 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <g class="sky-cloud-slow" opacity="0.9">
+              <path d="M40,42 a15,15 0 0,1 28,-6 a18,18 0 0,1 34,4 a12,12 0 0,1 -2,23 h-58 a11,11 0 0,1 -2,-21 z" fill="#e9e0f8" />
+            </g>
+            <g class="sky-cloud-fast" opacity="0.82">
+              <path d="M210,36 a14,14 0 0,1 26,-5 a16,16 0 0,1 31,4 a11,11 0 0,1 -2,21 h-53 a10,10 0 0,1 -2,-20 z" fill="#dfd3f5" />
+            </g>
+            <g class="sky-rain-fall" stroke="#9b7ee2" stroke-width="2.2" stroke-linecap="round" opacity="0.55">
+              <line x1="65" y1="68" x2="59" y2="82" /><line x1="88" y1="66" x2="82" y2="80" />
+              <line x1="110" y1="70" x2="104" y2="84" /><line x1="234" y1="62" x2="228" y2="76" />
+              <line x1="258" y1="64" x2="252" y2="78" /><line x1="282" y1="60" x2="276" y2="74" />
+            </g>
+            <g class="sky-rain-fall-2" stroke="#c89fd8" stroke-width="2" stroke-linecap="round" opacity="0.45">
+              <line x1="76" y1="74" x2="70" y2="88" /><line x1="126" y1="68" x2="120" y2="82" />
+              <line x1="246" y1="70" x2="240" y2="84" /><line x1="296" y1="66" x2="290" y2="80" />
+            </g>
+          </svg>
+        `
+        : `
+          <svg class="motion-sky-svg" viewBox="0 0 360 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <g class="sky-cloud-slow" opacity="0.88">
+              <path d="M52,48 a14,14 0 0,1 26,-6 a16,16 0 0,1 30,4 a11,11 0 0,1 -2,22 h-52 a11,11 0 0,1 -2,-20 z" fill="#ffffff" />
+            </g>
+            <g class="sky-cloud-fast" opacity="0.78">
+              <path d="M216,38 a12,12 0 0,1 22,-4 a14,14 0 0,1 26,3 a10,10 0 0,1 -2,18 h-44 a9,9 0 0,1 -2,-17 z" fill="#f7f1ff" />
+            </g>
+            <circle class="sky-star-twinkle" cx="170" cy="26" r="3" fill="#e8ba55" />
+            <circle class="sky-star-twinkle-2" cx="318" cy="28" r="2.6" fill="#9b7ee2" />
+            <path class="sky-wave-draw" d="M16,86 Q100,76 180,82 T344,78" fill="none" stroke="#8562d6" stroke-width="2.6" stroke-linecap="round" opacity="0.45" />
+          </svg>
+        `;
+
+    if (stageEl) {
+      stageEl.innerHTML = `
+        <div class="motion-stage motion-${skyMode}">
+          ${skyArtSvg}
+          <div class="motion-stage-top">
+            <div class="motion-hero-left">
+              <img class="motion-mascot" src="${skyMascot}" alt="${skyTitle}" />
+              <div>
+                <div class="motion-title">${skyTitle}</div>
+                <span class="news-time-pill">🕒 Live · ${getShortStampPT()}</span>
+              </div>
+            </div>
+            <div class="motion-spx-pill ${spxPct >= 0 ? 'pos' : 'neg'}">
+              <span class="motion-pulse-dot ${spxPct >= 0 ? 'dot-mint' : 'dot-coral'}"></span>
+              S&P 500 ${fmtPct(spxPct)}
+            </div>
+          </div>
+
+          <div class="motion-dials">
+            <!-- Dial 1: Animated S&P 500 Pulse Wave -->
+            <div class="motion-dial-card" onclick="document.querySelector('[data-hcs=\\'^GSPC\\']')?.click();document.getElementById('homeChartMount')?.scrollIntoView({behavior:'smooth'});">
+              <svg width="86" height="44" viewBox="0 0 86 44" aria-hidden="true">
+                <path class="motion-ekg-line" d="${spxPct >= 0 ? 'M4,34 L18,30 L30,33 L44,18 L58,22 L72,10 L82,8' : 'M4,12 L18,16 L30,13 L44,26 L58,22 L72,34 L82,36'}" fill="none" stroke="${spxPct >= 0 ? '#24946c' : '#d4586a'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                <circle class="motion-halo" cx="82" cy="${spxPct >= 0 ? 8 : 36}" r="6" fill="${spxPct >= 0 ? '#24946c' : '#d4586a'}" opacity="0.28" />
+                <circle cx="82" cy="${spxPct >= 0 ? 8 : 36}" r="3.4" fill="${spxPct >= 0 ? '#24946c' : '#d4586a'}" />
+              </svg>
+              <div class="motion-dial-val ${spxPct >= 0 ? 'pos' : 'neg'}">${fmtPct(spxPct)}</div>
+              <div class="motion-dial-lbl">S&P Wave</div>
+            </div>
+
+            <!-- Dial 2: Animated VIX Weather Speedometer -->
+            <div class="motion-dial-card" onclick="document.querySelector('[data-macro=\\'vix\\']')?.click();">
+              <svg width="86" height="48" viewBox="0 0 86 48" aria-hidden="true">
+                <path d="M11,42 A32,32 0 0,1 32,12" fill="none" stroke="#8ad8b8" stroke-width="7" stroke-linecap="round" />
+                <path d="M35,11 A32,32 0 0,1 55,12" fill="none" stroke="#f0d38c" stroke-width="7" stroke-linecap="round" />
+                <path d="M58,14 A32,32 0 0,1 75,42" fill="none" stroke="#f095a6" stroke-width="7" stroke-linecap="round" />
+                <g class="vix-needle-swing" style="--target-deg:${vixDeg.toFixed(1)}deg; transform-origin: 43px 42px;">
+                  <line x1="43" y1="42" x2="43" y2="15" stroke="#4a372c" stroke-width="2.8" stroke-linecap="round" />
+                </g>
+                <circle cx="43" cy="42" r="4.2" fill="#cfa349" stroke="#4a372c" stroke-width="1.3" />
+              </svg>
+              <div class="motion-dial-val">${vixVal.toFixed(1)} · ${vixMood}</div>
+              <div class="motion-dial-lbl">VIX Gauge</div>
+            </div>
+
+            <!-- Dial 3: Animated Portfolio Green/Red Mood Ring -->
+            <div class="motion-dial-card" onclick="document.getElementById('homeChartTabs')?.scrollIntoView({behavior:'smooth'});">
+              <svg width="64" height="64" viewBox="0 0 64 64" style="width:46px;height:46px;" aria-hidden="true">
+                <circle cx="32" cy="32" r="26" fill="none" stroke="#f4c2cb" stroke-width="7" />
+                <circle class="motion-ring-arc" cx="32" cy="32" r="26" fill="none" stroke="#5ec79d" stroke-width="7" stroke-linecap="round"
+                  stroke-dasharray="${ringC}" stroke-dashoffset="${(ringC - Number(greenDash)).toFixed(1)}" transform="rotate(-90 32 32)" />
+                <text x="32" y="36" text-anchor="middle" font-size="13" font-family="JetBrains Mono, monospace" font-weight="800" fill="var(--ink)">${greenCnt}/${totalCnt}</text>
+              </svg>
+              <div class="motion-dial-val">${Math.round(greenRatio * 100)}% Green</div>
+              <div class="motion-dial-lbl">My 20 Mood</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (tapeEl) {
+      const chips = rhSyms
+        .filter((s) => QUOTES[s] && QUOTES[s].dayPct != null)
+        .map((s) => {
+          const q = QUOTES[s];
+          const up = q.dayPct >= 0;
+          return `<button class="tape-chip" onclick="window.openTickerModal('${s}')"><span class="tape-dot ${up ? 'dot-mint' : 'dot-coral'}"></span><strong>${s}</strong> <span class="${up ? 'pos' : 'neg'}">${fmtPct(q.dayPct)}</span></button>`;
+        }).join('');
+      tapeEl.innerHTML = chips
+        ? `<div class="ticker-tape-track">${chips}${chips}</div>`
+        : '';
+    }
+  }
+
   // ---------------- TAB 1: TODAY (ONLY 3 CALM BLOCKS!) & TAB 2: DISCOVER ----------------
   function renderToday() {
+    renderMotionStage();
     // BLOCK 1: Ultra-Minimal Visual Weather (tap any card for 1-line meaning!)
     const macroEl = document.getElementById('macroGrid');
     const weatherMood = { mint: '😊', amber: '😐', coral: '😟', lilac: '😐' };
@@ -499,8 +670,20 @@
 
   function renderDiscover() {
     const discEl = document.getElementById('discoveryGrid');
-    if (discEl && RESEARCH.outsideBubble) {
-      discEl.innerHTML = RESEARCH.outsideBubble.map((d) => {
+    const nonAiStamp = document.getElementById('nonAiStamp');
+    const liveIdeas = LIVE.freshNonAiIdeas && Array.isArray(LIVE.freshNonAiIdeas.items) && LIVE.freshNonAiIdeas.items.length
+      ? LIVE.freshNonAiIdeas
+      : null;
+
+    if (nonAiStamp) {
+      nonAiStamp.textContent = liveIdeas
+        ? `🗓️ Ideas updated: ${liveIdeas.updatedDatePT} · Next fresh batch: ${liveIdeas.nextDatePT} (2×/week)`
+        : `🗓️ Updated: ${LIVE.refreshedShortPT || getShortStampPT()} · Rotates 2×/week (Mon & Thu)`;
+    }
+
+    const ideaList = liveIdeas ? liveIdeas.items : (RESEARCH.outsideBubble || []);
+    if (discEl) {
+      discEl.innerHTML = ideaList.map((d) => {
         const it = ITEM_MAP[d.symbol];
         return it ? buildMinimalVisualCard(it, d.sticker) : '';
       }).join('');
@@ -665,35 +848,72 @@
   }
 
   function renderCreators() {
+    const ytStamp = document.getElementById('ytStamp');
+    const ytFeed = LIVE.youtuberFeed || null;
+    if (ytStamp) {
+      ytStamp.textContent = ytFeed && ytFeed.checkedAtPT
+        ? `🗓️ YouTube checked: ${ytFeed.checkedAtPT} · Auto-updates every weekday`
+        : `🗓️ Checked: ${LIVE.refreshedAtPT || getShortStampPT()} · Auto-updates weekly+`;
+    }
+
     const tabsEl = document.getElementById('creatorTabs');
-    tabsEl.innerHTML = RESEARCH.youtubers.map((c) => `
-      <button class="creator-chip ${state.creatorId === c.id ? 'active' : ''}" data-cid="${c.id}">
-        ${c.name} ${c.id === 'profg' ? '⭐' : ''}
-      </button>
-    `).join('');
+    tabsEl.innerHTML = RESEARCH.youtubers.map((c) => {
+      const cf = ytFeed && ytFeed.creators ? ytFeed.creators[c.id] : null;
+      const dtShort = cf && cf.latestVideoDate ? cf.latestVideoDate.replace(/, \d{4}/, '') : '';
+      return `
+        <button class="creator-chip ${state.creatorId === c.id ? 'active' : ''}" data-cid="${c.id}">
+          ${c.name} ${c.id === 'profg' ? '⭐' : ''}${dtShort ? ` <span style="opacity:0.75;font-size:0.74rem;">(${dtShort})</span>` : ''}
+        </button>
+      `;
+    }).join('');
     tabsEl.querySelectorAll('.creator-chip').forEach((btn) => {
       btn.onclick = () => { state.creatorId = btn.dataset.cid; renderCreators(); };
     });
 
     const cur = RESEARCH.youtubers.find((c) => c.id === state.creatorId) || RESEARCH.youtubers[0];
+    const creatorLive = ytFeed && ytFeed.creators ? ytFeed.creators[cur.id] : null;
+    const liveVideos = creatorLive && Array.isArray(creatorLive.videos) ? creatorLive.videos : [];
+
+    const videosBlock = liveVideos.length
+      ? `
+        <div class="yt-video-box">
+          <div class="yt-video-head">
+            <span>🎬 Latest Videos on YouTube (Auto-Updated)</span>
+            <span class="news-time-pill">📺 Latest: ${creatorLive.latestVideoDate}</span>
+          </div>
+          <div class="yt-video-list">
+            ${liveVideos.map((v) => `
+              <a class="yt-video-row" href="${v.link}" target="_blank" rel="noopener">
+                <span class="news-time-pill">🕒 ${v.publishedShort || v.publishedDate}</span>
+                <span class="yt-video-title">${v.title} ↗</span>
+              </a>
+            `).join('')}
+          </div>
+        </div>
+      `
+      : '';
+
     document.getElementById('creatorSpotlight').innerHTML = `
       <div class="story-card">
         <div class="story-header">
           <img class="story-sticker" src="${cur.sticker}" alt="${cur.name}" />
-          <div>
-            <span class="pill pill-pink">${cur.tag}</span>
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+              <span class="pill pill-pink" style="margin:0;">${cur.tag}</span>
+              ${creatorLive && creatorLive.latestVideoDate ? `<span class="news-time-pill">📺 Latest upload: ${creatorLive.latestVideoDate}</span>` : ''}
+            </div>
             <h3 class="story-title">${cur.name} <span style="color:var(--ink-soft);font-weight:700;font-size:0.96rem;">· ${cur.channel}</span></h3>
           </div>
         </div>
+        ${videosBlock}
         <div class="journal-row">
           <div class="journal-label">Their style</div>
           <div class="journal-text">${cur.style}</div>
         </div>
         <div class="sowhat-box">
-          <div class="sowhat-label">Latest take</div>
+          <div class="sowhat-label">Data check</div>
           <div class="sowhat-list">
-            <div class="sowhat-item"><span class="pill pill-gold">Watching</span>${cur.latestTheme}</div>
-            <div class="sowhat-item"><span class="pill pill-mint">Data check</span>${cur.dataCheck}</div>
+            <div class="sowhat-item"><span class="pill pill-mint">For your portfolio</span>${cur.dataCheck}</div>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">

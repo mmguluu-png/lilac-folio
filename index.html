@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Nunito:wght@600;700;800&family=Quicksand:wght@700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Nunito:wght@600;700;800&family=Quicksand:wght@700;800&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="./css/styles.css?v=21" />
+  <link rel="stylesheet" href="./css/styles.css?v=23" />
 </head>
 <body>
   <div class="awning-trim" aria-hidden="true"></div>
@@ -72,15 +72,19 @@
     <section id="tab-today" class="tab-panel active">
       <div class="section-banner">
         <div class="banner-copy">
-          <div class="banner-kicker">☀️ Today · Only 3 Calm Blocks</div>
-          <h1>Check the market in 60 seconds</h1>
-          <p>1. Weather · 2. Swipe today's 3 stories · 3. Tap your Robinhood charts. Tap anything when you want words!</p>
+          <div class="banner-kicker">☀️ Today · Visual First</div>
+          <h1>See the market in 10 seconds</h1>
+          <p>Live motion weather · 3 quick stories · your charts.</p>
           <div style="margin-top:8px;"><span class="news-time-pill" id="todayLiveStamp">🕒 Live...</span></div>
         </div>
         <div class="banner-art">
           <img src="./assets/banners/banner_today.jpg" alt="Kawaii finance mascots" />
         </div>
       </div>
+
+      <!-- LIVE MOTION GRAPHICS STAGE (Updates automatically with morning & afternoon data!) -->
+      <div id="motionWeatherStage"></div>
+      <div id="liveTickerTape" class="ticker-tape-wrap"></div>
 
       <!-- BLOCK 1: Minimal Visual Weather -->
       <div class="section-head">
@@ -143,6 +147,7 @@
           <div>
             <div class="section-title">1. Fresh Non-AI Ideas You Don't Own</div>
             <div class="section-subtitle">Tap any card to open its live chart & plain-English story</div>
+            <div style="margin-top:5px;"><span class="news-time-pill" id="nonAiStamp">🗓️ Updating 2×/week...</span></div>
           </div>
         </div>
       </div>
@@ -166,7 +171,8 @@
           <img class="section-sticker" src="./assets/stickers/mascots/bear_desk.png" alt="" />
           <div>
             <div class="section-title">3. 5 Calm YouTubers Radar</div>
-            <div class="section-subtitle">Professor G + 4 clear, hype-free voices</div>
+            <div class="section-subtitle">Professor G + 4 clear, hype-free voices · real latest YouTube videos</div>
+            <div style="margin-top:5px;"><span class="news-time-pill" id="ytStamp">🗓️ Checking YouTube...</span></div>
           </div>
         </div>
       </div>
@@ -340,9 +346,9 @@
     <span id="toastText">Saved!</span>
   </div>
 
-  <script src="./data/live_market.js?v=21"></script>
-  <script src="./data/curated_research.js?v=21"></script>
-  <script src="./js/charts.js?v=21"></script>
-  <script src="./js/app.js?v=21"></script>
+  <script src="./data/live_market.js?v=23"></script>
+  <script src="./data/curated_research.js?v=23"></script>
+  <script src="./js/charts.js?v=23"></script>
+  <script src="./js/app.js?v=23"></script>
 </body>
 </html>

@@ -533,11 +533,110 @@ Use only these valid sticker paths: ./assets/stickers/sectors/semiconductor_bear
     }
 }
 
+# ---------------- Half-Week Auto-Rotating Fresh Non-AI Ideas (Mon & Thu · 2x/Week) ----------------
+$dow = [int]$nowPt.DayOfWeek  # 0=Sun, 1=Mon, ..., 6=Sat
+if ($dow -ge 1 -and $dow -le 3) {
+    $rotStart = $nowPt.AddDays(-($dow - 1))
+    $rotNext  = $rotStart.AddDays(3)
+} elseif ($dow -ge 4 -and $dow -le 6) {
+    $rotStart = $nowPt.AddDays(-($dow - 4))
+    $rotNext  = $rotStart.AddDays(4)
+} else {
+    $rotStart = $nowPt.AddDays(-3)
+    $rotNext  = $nowPt.AddDays(1)
+}
+
+$nonAiBatches = @(
+    @(
+        @{ symbol = "BRK-B"; sticker = "./assets/stickers/sectors/broad_basket.png" },
+        @{ symbol = "GE";    sticker = "./assets/stickers/discovery/aerospace_jet.png" },
+        @{ symbol = "V";     sticker = "./assets/stickers/discovery/payment_wings.png" },
+        @{ symbol = "PHO";   sticker = "./assets/stickers/discovery/water_drop.png" },
+        @{ symbol = "BND";   sticker = "./assets/stickers/sectors/gold_bars.png" },
+        @{ symbol = "RSP";   sticker = "./assets/stickers/sectors/equal_weight.png" }
+    ),
+    @(
+        @{ symbol = "COST";  sticker = "./assets/stickers/discovery/shopping_moat.png" },
+        @{ symbol = "JNJ";   sticker = "./assets/stickers/sectors/healthcare_robot.png" },
+        @{ symbol = "NEE";   sticker = "./assets/stickers/discovery/solar_bear.png" },
+        @{ symbol = "XLV";   sticker = "./assets/stickers/sectors/healthcare_robot.png" },
+        @{ symbol = "NLR";   sticker = "./assets/stickers/discovery/nuclear_power.png" },
+        @{ symbol = "VIG";   sticker = "./assets/stickers/sectors/dividend_piggy.png" }
+    ),
+    @(
+        @{ symbol = "WMT";   sticker = "./assets/stickers/discovery/shopping_moat.png" },
+        @{ symbol = "LLY";   sticker = "./assets/stickers/sectors/healthcare_robot.png" },
+        @{ symbol = "PANW";  sticker = "./assets/stickers/discovery/cyber_shield.png" },
+        @{ symbol = "CIBR";  sticker = "./assets/stickers/discovery/cyber_shield.png" },
+        @{ symbol = "XLI";   sticker = "./assets/stickers/discovery/power_grid.png" },
+        @{ symbol = "AVUV";  sticker = "./assets/stickers/sectors/broad_basket.png" }
+    )
+)
+$slotNum = [int]([math]::Floor($rotStart.ToUnixTimeSeconds() / (86400 * 3)))
+$batchIdx = [math]::Abs($slotNum) % $nonAiBatches.Count
+$freshNonAiIdeas = @{
+    updatedDatePT = $rotStart.ToString("ddd, MMM d, yyyy", [System.Globalization.CultureInfo]::InvariantCulture)
+    nextDatePT = $rotNext.ToString("ddd, MMM d", [System.Globalization.CultureInfo]::InvariantCulture)
+    checkedAtPT = $nowShortPT
+    schedule = "Rotates 2x/week (Every Mon & Thu)"
+    batchIndex = $batchIdx
+    items = $nonAiBatches[$batchIdx]
+}
+
+# ---------------- Official Live YouTube RSS Feeds for 5 Calm YouTubers ----------------
+$ytChannels = @(
+    @{ id = "profg";         cid = "UCr4XXQznhlgfzo4mwOgkF8w" },
+    @{ id = "carlson";       cid = "UCbta0n8i6Rljh0obO7HzG9A" },
+    @{ id = "dividendology"; cid = "UCgCh-2AfEBtWrNBC2OoNQYg" },
+    @{ id = "plainbagel";    cid = "UCFCEuCsyWP0YkP3CZ3Mr01Q" },
+    @{ id = "feroldi";       cid = "UCs60_Z83HU76uygzHRQl0kA" }
+)
+$ytCreators = @{}
+$ytCount = 0
+foreach ($ch in $ytChannels) {
+    $vids = @()
+    try {
+        $ytUrl = "https://www.youtube.com/feeds/videos.xml?channel_id=$($ch.cid)"
+        $ytLines = & $curlBin -sS -m 8 -A "Mozilla/5.0" $ytUrl 2>$null
+        $ytXmlTxt = if ($ytLines -is [array]) { $ytLines -join "`n" } else { [string]$ytLines }
+        if ($ytXmlTxt -and $ytXmlTxt -match '<entry>') {
+            $ytXml = [xml]$ytXmlTxt
+            $entries = @($ytXml.feed.entry | Select-Object -First 3)
+            foreach ($e in $entries) {
+                $t = [System.Net.WebUtility]::HtmlDecode([string]$e.title)
+                $lnk = if ($e.link -and $e.link.href) { [string]$e.link.href } else { "https://www.youtube.com/channel/$($ch.cid)" }
+                $dtInfo = Format-RssDatePT ([string]$e.published)
+                $dateOnly = $dtInfo.full.Split([char]0x00B7)[0].Trim()
+                $vids += @{
+                    title = $t
+                    link = $lnk
+                    publishedPT = $dtInfo.full
+                    publishedShort = $dtInfo.short
+                    publishedDate = $dateOnly
+                }
+            }
+            if ($vids.Count -gt 0) { $ytCount++ }
+        }
+    } catch {}
+    $ytCreators[$ch.id] = @{
+        latestVideoDate = if ($vids.Count -gt 0) { $vids[0].publishedDate } else { "Checked $nowShortPT" }
+        latestVideoPT = if ($vids.Count -gt 0) { $vids[0].publishedShort } else { $nowShortPT }
+        videos = $vids
+    }
+}
+$youtuberFeed = @{
+    checkedAtPT = $nowFullPT
+    checkedShortPT = $nowShortPT
+    channelsFetched = $ytCount
+    schedule = "Auto-checked every weekday (always fresh weekly+)"
+    creators = $ytCreators
+}
+
 $payload = @{
     refreshedAtPT = $nowFullPT
     refreshedShortPT = $nowShortPT
     refreshedIso = $nowPt.ToString("o")
-    source = "Yahoo Finance Live OHLCV & RSS"
+    source = "Yahoo Finance Live OHLCV, RSS & YouTube Official Feeds"
     tickersFetched = $okCount
     failedTickers = $failList
     quotes = $results
@@ -545,6 +644,8 @@ $payload = @{
     tickerNews = $tickerNews
     aiDailyPulse = $aiDailyPulse
     aiStories = $aiStories
+    freshNonAiIdeas = $freshNonAiIdeas
+    youtuberFeed = $youtuberFeed
 }
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -552,5 +653,5 @@ $json = $payload | ConvertTo-Json -Depth 7 -Compress
 [System.IO.File]::WriteAllText((Join-Path $dataDir "live_market.json"), $json, $utf8NoBom)
 [System.IO.File]::WriteAllText((Join-Path $dataDir "live_market.js"), "window.LIVE_MARKET_DATA = " + $json + ";", $utf8NoBom)
 
-Write-Output ("Fetched 1Y OHLCV for " + $okCount + " of " + $tickers.Count + " tickers at " + $payload.refreshedAtPT)
+Write-Output ("Fetched 1Y OHLCV for " + $okCount + " of " + $tickers.Count + " tickers + " + $ytCount + "/5 YouTube feeds at " + $payload.refreshedAtPT)
 if ($failList.Count -gt 0) { Write-Output ("Failed: " + ($failList -join ", ")) }
