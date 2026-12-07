@@ -48,6 +48,16 @@
 
   const ITEM_MAP = Object.fromEntries(ITEMS.map((x) => [x.symbol, x]));
 
+  function loadWatchlistSafe() {
+    const fallback = ['VOO', 'QQQM', 'SCHD', 'SMH', 'RSP', 'AVGO', 'NVDA', 'IONQ', 'GOOGL'];
+    try {
+      const parsed = JSON.parse(localStorage.getItem('mandy_watchlist_v1') || 'null');
+      return Array.isArray(parsed) && parsed.length ? parsed : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
   const state = {
     tab: 'today',
     assetType: 'ALL',
@@ -56,7 +66,7 @@
     creatorId: 'profg',
     homeChartSym: 'VOO',
     storyIdx: 0,
-    watchlist: new Set(JSON.parse(localStorage.getItem('mandy_watchlist_v1') || '["VOO","QQQM","SCHD","SMH","RSP","AVGO","NVDA","IONQ","GOOGL"]')),
+    watchlist: new Set(loadWatchlistSafe()),
     compareSymbols: ['VOO', 'RSP'],
     comparePresetId: 'voo-rsp',
     denomView: 'four',
@@ -177,7 +187,7 @@
   function initFreshness() {
     const label = document.getElementById('freshnessLabel');
     const count = LIVE.tickersFetched || Object.keys(QUOTES).length;
-    label.textContent = `v19 · Live (${count})`;
+    label.textContent = `v20 · Live (${count})`;
 
     document.getElementById('freshnessBtn').addEventListener('click', () => {
       const body = document.getElementById('freshnessModalBody');
@@ -1330,7 +1340,15 @@
   };
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=19').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => {
+        const u = (r.active || r.waiting || r.installing || {}).scriptURL || '';
+        return u.includes('sw.js?') ? r.unregister() : Promise.resolve();
+      })))
+      .catch(() => {})
+      .finally(() => {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
+      });
   }
 
   initThemeToggle();
