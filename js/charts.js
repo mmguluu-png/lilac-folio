@@ -1,0 +1,417 @@
+// Lilac Folio — Interactive Kawaii TradingView / Robinhood Chart Engine (Zero Dependencies)
+// Supports: Smooth Robinhood Line & Kawaii Rounded Candlesticks, 1M / 3M / 6M / 1Y,
+// 50-Day MA (Lavender), 200-Day MA (Champagne Gold), Bollinger Cloud (Soft Lilac),
+// Support & Resistance Lines, Pastel Volume Bars, RSI(14) Thermometer Sub-Chart,
+// and Butter-Smooth Interactive Mouse/Touch Scrubbing Crosshair!
+
+window.KawaiiChart = (function () {
+  function calcSMASeries(closes, period) {
+    const out = new Array(closes.length).fill(null);
+    let sum = 0;
+    for (let i = 0; i < closes.length; i++) {
+      sum += closes[i];
+      if (i >= period) sum -= closes[i - period];
+      if (i >= period - 1) out[i] = sum / period;
+    }
+    return out;
+  }
+
+  function calcBollingerSeries(closes, period = 20) {
+    const upper = new Array(closes.length).fill(null);
+    const lower = new Array(closes.length).fill(null);
+    for (let i = period - 1; i < closes.length; i++) {
+      let sum = 0;
+      for (let j = i - period + 1; j <= i; j++) sum += closes[j];
+      const mean = sum / period;
+      let vSum = 0;
+      for (let j = i - period + 1; j <= i; j++) vSum += (closes[j] - mean) ** 2;
+      const std = Math.sqrt(vSum / period);
+      upper[i] = mean + 2 * std;
+      lower[i] = mean - 2 * std;
+    }
+    return { upper, lower };
+  }
+
+  function calcRSISeries(closes, period = 14) {
+    const out = new Array(closes.length).fill(null);
+    if (closes.length <= period) return out;
+    let gains = 0, losses = 0;
+    for (let i = 1; i <= period; i++) {
+      const diff = closes[i] - closes[i - 1];
+      if (diff > 0) gains += diff; else losses += Math.abs(diff);
+    }
+    let avgGain = gains / period;
+    let avgLoss = losses / period;
+    out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    for (let i = period + 1; i < closes.length; i++) {
+      const diff = closes[i] - closes[i - 1];
+      avgGain = (avgGain * (period - 1) + (diff > 0 ? diff : 0)) / period;
+      avgLoss = (avgLoss * (period - 1) + (diff < 0 ? Math.abs(diff) : 0)) / period;
+      out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    }
+    return out;
+  }
+
+  const fmtP = (v) => (v == null ? '—' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const fmtVol = (v) => {
+    if (!v) return '—';
+    if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+    if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
+    if (v >= 1e3) return (v / 1e3).toFixed(0) + 'K';
+    return String(v);
+  };
+
+  function mount(container, quoteObj, opts = {}) {
+    if (!container || !quoteObj || !quoteObj.bars || !quoteObj.bars.c || quoteObj.bars.c.length < 5) {
+      if (container) {
+        container.innerHTML = `<div class="kchart-empty">📊 Chart data loading — run refresh to pull 1Y bars.</div>`;
+      }
+      return;
+    }
+
+    const full = quoteObj.bars;
+    const nAll = full.c.length;
+    const sma50All = calcSMASeries(full.c, 50);
+    const sma200All = calcSMASeries(full.c, 200);
+    const bbAll = calcBollingerSeries(full.c, 20);
+    const rsiAll = calcRSISeries(full.c, 14);
+
+    const cfg = {
+      mode: opts.defaultMode || 'candles', // 'line' | 'candles'
+      range: opts.defaultRange || '6M',    // '1M' | '3M' | '6M' | '1Y'
+      showMA50: true,
+      showMA200: true,
+      showBB: true,
+      showSR: false,
+      showRSI: true
+    };
+
+    const rangeDays = { '1M': 22, '3M': 65, '6M': 128, '1Y': nAll };
+    const uid = 'kc_' + Math.random().toString(36).slice(2, 8);
+
+    function render() {
+      const count = Math.min(nAll, rangeDays[cfg.range] || 128);
+      const start = nAll - count;
+      const d = full.d.slice(start);
+      const o = full.o.slice(start);
+      const h = full.h.slice(start);
+      const l = full.l.slice(start);
+      const c = full.c.slice(start);
+      const v = full.v.slice(start);
+      const ma50 = sma50All.slice(start);
+      const ma200 = sma200All.slice(start);
+      const bbU = bbAll.upper.slice(start);
+      const bbL = bbAll.lower.slice(start);
+      const rsi = rsiAll.slice(start);
+
+      const firstClose = c[0];
+      const lastClose = c[c.length - 1];
+      const rangeChg = firstClose > 0 ? ((lastClose - firstClose) / firstClose) * 100 : 0;
+      const isUp = rangeChg >= 0;
+
+      // Support & Resistance (10th / 90th percentile of lows/highs in view)
+      const sortedL = [...l].sort((a, b) => a - b);
+      const sortedH = [...h].sort((a, b) => a - b);
+      const support = sortedL[Math.floor(sortedL.length * 0.08)];
+      const resistance = sortedH[Math.floor(sortedH.length * 0.92)];
+
+      // Y Bounds
+      let yMin = Math.min(...l);
+      let yMax = Math.max(...h);
+      if (cfg.showBB) {
+        bbU.forEach((x) => { if (x != null && x > yMax) yMax = x; });
+        bbL.forEach((x) => { if (x != null && x < yMin) yMin = x; });
+      }
+      if (cfg.showMA50) ma50.forEach((x) => { if (x != null) { if (x > yMax) yMax = x; if (x < yMin) yMin = x; } });
+      if (cfg.showMA200) ma200.forEach((x) => { if (x != null) { if (x > yMax) yMax = x; if (x < yMin) yMin = x; } });
+      const yPad = (yMax - yMin || 1) * 0.08;
+      yMin -= yPad;
+      yMax += yPad;
+
+      // SVG dimensions
+      const W = 760;
+      const H_PRICE = 248;
+      const H_VOL = 46;
+      const H_RSI = cfg.showRSI ? 84 : 0;
+      const PAD_L = 12, PAD_R = 62, PAD_T = 14, PAD_B = 22;
+      const TOTAL_H = H_PRICE + H_VOL + H_RSI + PAD_B;
+      const plotW = W - PAD_L - PAD_R;
+      const priceH = H_PRICE - PAD_T - 10;
+
+      const xAt = (i) => PAD_L + (c.length === 1 ? plotW / 2 : (i / (c.length - 1)) * plotW);
+      const yAt = (val) => PAD_T + ((yMax - val) / (yMax - yMin)) * priceH;
+
+      // Grid lines (4 horizontal)
+      let gridSvg = '';
+      for (let g = 0; g <= 3; g++) {
+        const val = yMin + ((yMax - yMin) * g) / 3;
+        const y = yAt(val);
+        gridSvg += `<line x1="${PAD_L}" y1="${y.toFixed(1)}" x2="${W - PAD_R}" y2="${y.toFixed(1)}" stroke="rgba(120,92,66,0.13)" stroke-dasharray="4 4" />`;
+        gridSvg += `<text x="${W - PAD_R + 6}" y="${(y + 4).toFixed(1)}" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700" fill="var(--ink-soft)">${val >= 1000 ? val.toFixed(0) : val.toFixed(2)}</text>`;
+      }
+
+      // Bollinger Cloud Band
+      let bbSvg = '';
+      if (cfg.showBB) {
+        const upPts = [];
+        const loPts = [];
+        for (let i = 0; i < c.length; i++) {
+          if (bbU[i] != null && bbL[i] != null) {
+            upPts.push(`${xAt(i).toFixed(1)},${yAt(bbU[i]).toFixed(1)}`);
+            loPts.unshift(`${xAt(i).toFixed(1)},${yAt(bbL[i]).toFixed(1)}`);
+          }
+        }
+        if (upPts.length > 2) {
+          bbSvg = `
+            <polygon points="${upPts.concat(loPts).join(' ')}" fill="rgba(155, 126, 226, 0.16)" />
+            <polyline fill="none" stroke="rgba(155, 126, 226, 0.52)" stroke-width="1.2" stroke-dasharray="3 3" points="${upPts.join(' ')}" />
+            <polyline fill="none" stroke="rgba(155, 126, 226, 0.52)" stroke-width="1.2" stroke-dasharray="3 3" points="${loPts.slice().reverse().join(' ')}" />
+          `;
+        }
+      }
+
+      // Support & Resistance lines
+      let srSvg = '';
+      if (cfg.showSR) {
+        const ys = yAt(support), yr = yAt(resistance);
+        srSvg = `
+          <line x1="${PAD_L}" y1="${ys.toFixed(1)}" x2="${W - PAD_R}" y2="${ys.toFixed(1)}" stroke="#248f68" stroke-width="1.6" stroke-dasharray="6 4" />
+          <rect x="${PAD_L + 6}" y="${(ys - 18).toFixed(1)}" width="114" height="17" rx="8" fill="#d8f0e6" />
+          <text x="${PAD_L + 13}" y="${(ys - 6).toFixed(1)}" font-size="10" font-weight="800" fill="#156b4c">Support ${fmtP(support)}</text>
+          <line x1="${PAD_L}" y1="${yr.toFixed(1)}" x2="${W - PAD_R}" y2="${yr.toFixed(1)}" stroke="#d4586a" stroke-width="1.6" stroke-dasharray="6 4" />
+          <rect x="${PAD_L + 6}" y="${(yr + 3).toFixed(1)}" width="132" height="17" rx="8" fill="#fad8de" />
+          <text x="${PAD_L + 13}" y="${(yr + 15).toFixed(1)}" font-size="10" font-weight="800" fill="#a32c3d">Resistance ${fmtP(resistance)}</text>
+        `;
+      }
+
+      // Main Price Series (Smooth Robinhood Area OR Cute Kawaii Rounded Candlesticks!)
+      let priceSvg = '';
+      if (cfg.mode === 'line') {
+        const linePts = c.map((val, i) => `${xAt(i).toFixed(1)},${yAt(val).toFixed(1)}`).join(' ');
+        const areaPts = `${xAt(0).toFixed(1)},${(PAD_T + priceH).toFixed(1)} ${linePts} ${xAt(c.length - 1).toFixed(1)},${(PAD_T + priceH).toFixed(1)}`;
+        const strokeCol = isUp ? '#24946c' : '#d4586a';
+        const gradId = `${uid}_grad`;
+        priceSvg = `
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${strokeCol}" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="${strokeCol}" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          <polygon points="${areaPts}" fill="url(#${gradId})" />
+          <polyline fill="none" stroke="${strokeCol}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
+        `;
+      } else {
+        const cw = Math.max(2.6, Math.min(11, (plotW / c.length) * 0.66));
+        for (let i = 0; i < c.length; i++) {
+          const x = xAt(i);
+          const up = c[i] >= o[i];
+          const fill = up ? '#8be0bf' : '#f7a5b3';
+          const outline = up ? '#237859' : '#b84253';
+          const yH = yAt(h[i]), yL = yAt(l[i]);
+          const yTop = yAt(Math.max(o[i], c[i]));
+          const yBot = yAt(Math.min(o[i], c[i]));
+          const bh = Math.max(2.2, yBot - yTop);
+          priceSvg += `<line x1="${x.toFixed(1)}" y1="${yH.toFixed(1)}" x2="${x.toFixed(1)}" y2="${yL.toFixed(1)}" stroke="${outline}" stroke-width="1.35" stroke-linecap="round" />`;
+          priceSvg += `<rect x="${(x - cw / 2).toFixed(1)}" y="${yTop.toFixed(1)}" width="${cw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${Math.min(3.5, cw / 2).toFixed(1)}" fill="${fill}" stroke="${outline}" stroke-width="1.15" />`;
+        }
+      }
+
+      // 50-Day & 200-Day Moving Average Ribbons
+      const makeLine = (series, color, dash = '') => {
+        const pts = [];
+        for (let i = 0; i < series.length; i++) {
+          if (series[i] != null) pts.push(`${xAt(i).toFixed(1)},${yAt(series[i]).toFixed(1)}`);
+        }
+        if (pts.length < 2) return '';
+        return `<polyline fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${pts.join(' ')}" />`;
+      };
+      const ma50Svg = cfg.showMA50 ? makeLine(ma50, '#8562d6') : '';
+      const ma200Svg = cfg.showMA200 ? makeLine(ma200, '#c89632', '6 4') : '';
+
+      // Volume Sub-Chart
+      const volTop = H_PRICE + 4;
+      const volMax = Math.max(1, ...v);
+      const vw = Math.max(2, Math.min(9, (plotW / c.length) * 0.62));
+      let volSvg = `<line x1="${PAD_L}" y1="${volTop}" x2="${W - PAD_R}" y2="${volTop}" stroke="rgba(120,92,66,0.14)" />`;
+      volSvg += `<text x="${W - PAD_R + 6}" y="${volTop + 14}" font-size="10" font-weight="800" fill="var(--ink-muted)">VOL</text>`;
+      for (let i = 0; i < v.length; i++) {
+        const x = xAt(i);
+        const bh = Math.max(1.5, (v[i] / volMax) * (H_VOL - 10));
+        const col = c[i] >= o[i] ? 'rgba(95, 200, 158, 0.58)' : 'rgba(235, 136, 154, 0.58)';
+        volSvg += `<rect x="${(x - vw / 2).toFixed(1)}" y="${(volTop + H_VOL - 6 - bh).toFixed(1)}" width="${vw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${col}" />`;
+      }
+
+      // Kawaii RSI(14) Sub-Chart
+      let rsiSvg = '';
+      if (cfg.showRSI) {
+        const rsiTop = H_PRICE + H_VOL + 6;
+        const rsiH = H_RSI - 16;
+        const yRsi = (val) => rsiTop + ((100 - val) / 100) * rsiH;
+        const rPts = [];
+        for (let i = 0; i < rsi.length; i++) {
+          if (rsi[i] != null) rPts.push(`${xAt(i).toFixed(1)},${yRsi(rsi[i]).toFixed(1)}`);
+        }
+        rsiSvg = `
+          <rect x="${PAD_L}" y="${yRsi(100).toFixed(1)}" width="${plotW}" height="${(yRsi(70) - yRsi(100)).toFixed(1)}" fill="rgba(235, 130, 150, 0.16)" rx="4" />
+          <rect x="${PAD_L}" y="${yRsi(70).toFixed(1)}" width="${plotW}" height="${(yRsi(30) - yRsi(70)).toFixed(1)}" fill="rgba(160, 136, 224, 0.08)" />
+          <rect x="${PAD_L}" y="${yRsi(30).toFixed(1)}" width="${plotW}" height="${(yRsi(0) - yRsi(30)).toFixed(1)}" fill="rgba(130, 190, 240, 0.18)" rx="4" />
+          <line x1="${PAD_L}" y1="${yRsi(70).toFixed(1)}" x2="${W - PAD_R}" y2="${yRsi(70).toFixed(1)}" stroke="rgba(196,74,92,0.45)" stroke-dasharray="3 3" />
+          <line x1="${PAD_L}" y1="${yRsi(30).toFixed(1)}" x2="${W - PAD_R}" y2="${yRsi(30).toFixed(1)}" stroke="rgba(47,101,156,0.45)" stroke-dasharray="3 3" />
+          <text x="${W - PAD_R + 6}" y="${(yRsi(70) + 4).toFixed(1)}" font-size="10" font-weight="800" fill="#b84253">70 Hot</text>
+          <text x="${W - PAD_R + 6}" y="${(yRsi(30) + 4).toFixed(1)}" font-size="10" font-weight="800" fill="#2f659c">30 Cold</text>
+          <text x="${PAD_L + 6}" y="${rsiTop + 12}" font-size="10" font-weight="800" fill="var(--lilac-deep)">🌡️ RSI(14) Thermometer</text>
+          ${rPts.length > 1 ? `<polyline fill="none" stroke="#7d62c8" stroke-width="2.1" stroke-linecap="round" points="${rPts.join(' ')}" />` : ''}
+        `;
+      }
+
+      // X-Axis Date labels (5 evenly spaced)
+      let xAxisSvg = '';
+      const dateY = TOTAL_H - 5;
+      for (let k = 0; k < 5; k++) {
+        const idx = Math.round((k / 4) * (d.length - 1));
+        const lbl = d[idx] ? d[idx].slice(5) : '';
+        const anchor = k === 0 ? 'start' : k === 4 ? 'end' : 'middle';
+        xAxisSvg += `<text x="${xAt(idx).toFixed(1)}" y="${dateY}" text-anchor="${anchor}" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="var(--ink-muted)">${lbl}</text>`;
+      }
+
+      // Cute tiny star markers on the period High peak & Low dip (never blocks candles!)
+      let peakIdx = 0, troughIdx = 0;
+      for (let i = 1; i < c.length; i++) {
+        if (h[i] > h[peakIdx]) peakIdx = i;
+        if (l[i] < l[troughIdx]) troughIdx = i;
+      }
+      const pkX = xAt(peakIdx), pkY = Math.max(PAD_T + 8, yAt(h[peakIdx]) - 8);
+      const trX = xAt(troughIdx), trY = Math.min(PAD_T + priceH - 6, yAt(l[troughIdx]) + 10);
+      const peakStarSvg = `
+        <g aria-label="Period High">
+          <path d="M${pkX.toFixed(1)},${(pkY - 7).toFixed(1)} l2,4.5 4.8,0.5 -3.6,3.2 1,4.8 -4.2,-2.5 -4.2,2.5 1,-4.8 -3.6,-3.2 4.8,-0.5z" fill="#f5cf6e" stroke="#9e7220" stroke-width="1" />
+        </g>
+        <g aria-label="Period Low">
+          <circle cx="${trX.toFixed(1)}" cy="${trY.toFixed(1)}" r="4.5" fill="#f7dce6" stroke="#b2436c" stroke-width="1.3" />
+          <circle cx="${trX.toFixed(1)}" cy="${trY.toFixed(1)}" r="1.8" fill="#b2436c" />
+        </g>
+      `;
+
+      // Cute non-intrusive mascot sticker peeking gently in the bottom-left corner of the price plot
+      const cornerMascot = isUp
+        ? './assets/stickers/mascots/shiba_uptrend.png'
+        : './assets/stickers/mascots/cat_detective.png';
+      const mascotCornerSvg = `<image href="${cornerMascot}" x="${PAD_L + 4}" y="${H_PRICE - 56}" width="44" height="44" opacity="0.88" style="pointer-events:none;" />`;
+
+      const lastRsiVal = rsi[rsi.length - 1];
+
+      container.innerHTML = `
+        <div class="kchart-shell" id="${uid}">
+          <div class="kchart-topbar">
+            <div class="kchart-readout" id="${uid}_readout">
+              <span class="kchart-price">${fmtP(lastClose)}</span>
+              <span class="kchart-chg ${isUp ? 'pos' : 'neg'}">${isUp ? '+' : ''}${rangeChg.toFixed(2)}% (${cfg.range})</span>
+              <span class="kchart-meta">📅 ${d[d.length - 1]} · RSI ${lastRsiVal != null ? lastRsiVal.toFixed(1) : '—'} · Vol ${fmtVol(v[v.length - 1])}</span>
+            </div>
+
+            <div class="kchart-controls">
+              <div class="kchart-seg">
+                <button class="kbtn ${cfg.mode === 'candles' ? 'active' : ''}" data-mode="candles"><img class="kbtn-ico" src="./assets/stickers/indicators/candlesticks.png" alt="" />Candles</button>
+                <button class="kbtn ${cfg.mode === 'line' ? 'active' : ''}" data-mode="line"><img class="kbtn-ico" src="./assets/stickers/mascots/shiba_uptrend.png" alt="" />Line</button>
+              </div>
+              <div class="kchart-seg">
+                ${['1M', '3M', '6M', '1Y'].map((r) => `<button class="kbtn ${cfg.range === r ? 'active' : ''}" data-range="${r}">${r}</button>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="kchart-overlays">
+            <button class="kov-pill ${cfg.showMA50 ? 'active-lilac' : ''}" data-ov="showMA50"><img class="kov-ico" src="./assets/stickers/indicators/moving_averages.png" alt="" />50 MA</button>
+            <button class="kov-pill ${cfg.showMA200 ? 'active-gold' : ''}" data-ov="showMA200"><span class="dot" style="background:#c89632;"></span>200 MA</button>
+            <button class="kov-pill ${cfg.showBB ? 'active-lilac' : ''}" data-ov="showBB"><img class="kov-ico" src="./assets/stickers/indicators/bollinger_bands.png" alt="" />Bollinger Cloud</button>
+            <button class="kov-pill ${cfg.showSR ? 'active-mint' : ''}" data-ov="showSR"><img class="kov-ico" src="./assets/stickers/indicators/quality_dip.png" alt="" />Support / Resist</button>
+            <button class="kov-pill ${cfg.showRSI ? 'active-pink' : ''}" data-ov="showRSI"><img class="kov-ico" src="./assets/stickers/indicators/rsi_gauge.png" alt="" />RSI Panel</button>
+            <button class="kov-pill active-gold" data-guide="1" style="margin-left:auto;"><img class="kov-ico" src="./assets/stickers/mascots/bear_desk.png" alt="" />📖 Chart Guide</button>
+          </div>
+
+          <div class="kchart-svg-wrap">
+            <svg class="kchart-svg" viewBox="0 0 ${W} ${TOTAL_H}" preserveAspectRatio="xMidYMid meet">
+              ${gridSvg}
+              ${bbSvg}
+              ${srSvg}
+              ${mascotCornerSvg}
+              ${priceSvg}
+              ${ma50Svg}
+              ${ma200Svg}
+              ${peakStarSvg}
+              ${volSvg}
+              ${rsiSvg}
+              ${xAxisSvg}
+              <line id="${uid}_cx" x1="0" y1="${PAD_T}" x2="0" y2="${TOTAL_H - PAD_B}" stroke="var(--lilac)" stroke-width="1.3" stroke-dasharray="3 3" visibility="hidden" />
+              <circle id="${uid}_dot" cx="0" cy="0" r="5" fill="var(--lilac-deep)" stroke="#fff" stroke-width="2" visibility="hidden" />
+              <rect id="${uid}_hit" x="${PAD_L}" y="${PAD_T}" width="${plotW}" height="${TOTAL_H - PAD_T - PAD_B}" fill="transparent" style="cursor:crosshair;" />
+            </svg>
+          </div>
+          <div class="kchart-hint">👆 Slide mouse or finger across chart to inspect any day's exact OHLC price, 50/200 MA & RSI!</div>
+        </div>
+      `;
+
+      // Bind buttons
+      const root = container.querySelector(`#${uid}`);
+      root.querySelectorAll('[data-mode]').forEach((b) => {
+        b.onclick = () => { cfg.mode = b.dataset.mode; render(); };
+      });
+      root.querySelectorAll('[data-range]').forEach((b) => {
+        b.onclick = () => { cfg.range = b.dataset.range; render(); };
+      });
+      root.querySelectorAll('[data-ov]').forEach((b) => {
+        b.onclick = () => { cfg[b.dataset.ov] = !cfg[b.dataset.ov]; render(); };
+      });
+      const guideBtn = root.querySelector('[data-guide]');
+      if (guideBtn) {
+        guideBtn.onclick = () => { if (window.openChartGuideModal) window.openChartGuideModal(); };
+      }
+
+      // Interactive Crosshair Scrubbing (Mouse + Touch!)
+      const hit = root.querySelector(`#${uid}_hit`);
+      const cx = root.querySelector(`#${uid}_cx`);
+      const dot = root.querySelector(`#${uid}_dot`);
+      const readout = root.querySelector(`#${uid}_readout`);
+      const defaultReadoutHtml = readout.innerHTML;
+      const svgEl = root.querySelector('svg');
+
+      function scrub(clientX) {
+        const rect = svgEl.getBoundingClientRect();
+        const svgX = ((clientX - rect.left) / rect.width) * W;
+        const ratio = Math.max(0, Math.min(1, (svgX - PAD_L) / plotW));
+        const idx = Math.round(ratio * (c.length - 1));
+        const px = xAt(idx), py = yAt(c[idx]);
+        cx.setAttribute('x1', px.toFixed(1));
+        cx.setAttribute('x2', px.toFixed(1));
+        cx.setAttribute('visibility', 'visible');
+        dot.setAttribute('cx', px.toFixed(1));
+        dot.setAttribute('cy', py.toFixed(1));
+        dot.setAttribute('visibility', 'visible');
+
+        const dayDiff = idx > 0 ? ((c[idx] - c[idx - 1]) / c[idx - 1]) * 100 : 0;
+        const m50Txt = ma50[idx] != null ? ` · 50MA ${fmtP(ma50[idx])}` : '';
+        const rsiTxt = rsi[idx] != null ? ` · RSI ${rsi[idx].toFixed(1)}` : '';
+        readout.innerHTML = `
+          <span class="kchart-price">${fmtP(c[idx])}</span>
+          <span class="kchart-chg ${dayDiff >= 0 ? 'pos' : 'neg'}">${dayDiff >= 0 ? '+' : ''}${dayDiff.toFixed(2)}%</span>
+          <span class="kchart-meta">📅 ${d[idx]} · O ${fmtP(o[idx])} H ${fmtP(h[idx])} L ${fmtP(l[idx])}${m50Txt}${rsiTxt} · Vol ${fmtVol(v[idx])}</span>
+        `;
+      }
+
+      hit.addEventListener('mousemove', (e) => scrub(e.clientX));
+      hit.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) scrub(e.touches[0].clientX);
+      }, { passive: true });
+      hit.addEventListener('mouseleave', () => {
+        cx.setAttribute('visibility', 'hidden');
+        dot.setAttribute('visibility', 'hidden');
+        readout.innerHTML = defaultReadoutHtml;
+      });
+    }
+
+    render();
+  }
+
+  return { mount };
+})();

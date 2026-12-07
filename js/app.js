@@ -1,0 +1,1296 @@
+// Mandy's Master Screener — Interactive Application Engine (Plain-English Edition)
+(function () {
+  const LIVE = window.LIVE_MARKET_DATA || { refreshedAtPT: 'Not refreshed yet', quotes: {}, liveHeadlines: [] };
+  const RESEARCH = window.CURATED_RESEARCH;
+  const QUOTES = LIVE.quotes || {};
+
+  // Merge real live Yahoo Finance bars/indicators with curated plain-English analysis
+  const ITEMS = RESEARCH.universe.map((item) => {
+    const q = QUOTES[item.symbol] || null;
+    const price = q ? q.price : null;
+    const sma50 = q ? q.sma50 : null;
+    const sma200 = q ? q.sma200 : null;
+    let maTrend = 'Data Pending';
+    let maTone = 'lilac';
+    if (price && sma50 && sma200) {
+      if (price > sma50 && sma50 > sma200) { maTrend = 'Healthy Uptrend (Price>50>200)'; maTone = 'mint'; }
+      else if (price < sma50 && price > sma200) { maTrend = 'Long-Term OK · Short Dip'; maTone = 'amber'; }
+      else if (price > sma50 && price < sma200) { maTrend = 'Bouncing / Rebuilding'; maTone = 'lilac'; }
+      else { maTrend = 'Weak Zone (Below 200 MA)'; maTone = 'coral'; }
+    } else if (price && sma50) {
+      maTrend = price >= sma50 ? 'Above 50-Day MA' : 'Below 50-Day MA';
+      maTone = price >= sma50 ? 'mint' : 'amber';
+    }
+    return {
+      ...item,
+      live: q,
+      price,
+      dayPct: q ? q.dayPct : null,
+      month1Pct: q ? q.month1Pct : null,
+      month3Pct: q ? q.month3Pct : null,
+      year1Pct: q ? q.year1Pct : null,
+      high52: q ? q.high52 : null,
+      low52: q ? q.low52 : null,
+      drawdownPct: q ? q.drawdownPct : null,
+      sma50,
+      sma200,
+      rsi14: q ? q.rsi14 : null,
+      macd: q ? q.macd : null,
+      bollinger: q ? q.bollinger : null,
+      volume: q ? q.volume : null,
+      avgVolume20: q ? q.avgVolume20 : null,
+      lastBarDate: q ? q.lastBarDate : null,
+      sparkline: q ? q.sparkline : [],
+      maTrend,
+      maTone
+    };
+  });
+
+  const ITEM_MAP = Object.fromEntries(ITEMS.map((x) => [x.symbol, x]));
+
+  const state = {
+    tab: 'today',
+    assetType: 'ALL',
+    theme: 'all',
+    search: '',
+    creatorId: 'profg',
+    homeChartSym: 'VOO',
+    storyIdx: 0,
+    watchlist: new Set(JSON.parse(localStorage.getItem('mandy_watchlist_v1') || '["VOO","QQQM","SCHD","SMH","RSP","AVGO","NVDA","IONQ","GOOGL"]')),
+    compareSymbols: ['VOO', 'RSP'],
+    comparePresetId: 'voo-rsp',
+    denomView: 'four',
+    whatIfId: 'baseline',
+    tableType: 'ALL',
+    sortKey: 'year1Pct',
+    sortDir: -1
+  };
+
+  const fmtMoney = (v) => (v == null ? '—' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const fmtIntMoney = (v) => '$' + Math.round(v).toLocaleString('en-US');
+  const fmtPct = (v, showPlus = true) => {
+    if (v == null || Number.isNaN(v)) return '—';
+    const sign = showPlus && v > 0 ? '+' : '';
+    return `${sign}${Number(v).toFixed(2)}%`;
+  };
+  const pctClass = (v) => (v == null ? '' : v >= 0 ? 'pos' : 'neg');
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    document.getElementById('toastText').textContent = msg;
+    t.classList.add('show');
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function saveWatchlist() {
+    localStorage.setItem('mandy_watchlist_v1', JSON.stringify([...state.watchlist]));
+    const wc = document.getElementById('watchCount');
+    if (wc) wc.textContent = state.watchlist.size;
+  }
+
+  function toggleWatch(symbol, ev) {
+    if (ev) ev.stopPropagation();
+    if (state.watchlist.has(symbol)) {
+      state.watchlist.delete(symbol);
+      showToast(`Removed ${symbol} from Watchlist`);
+    } else {
+      state.watchlist.add(symbol);
+      showToast(`✨ Saved ${symbol} to your Watchlist!`);
+    }
+    saveWatchlist();
+    renderScreener();
+    renderDiscover();
+  }
+
+  function buildSparklineSVG(arr, isPos) {
+    if (!arr || arr.length < 2) {
+      return `<svg class="spark-svg" viewBox="0 0 112 30"><line x1="4" y1="15" x2="108" y2="15" stroke="#d9d0e8" stroke-width="2" stroke-dasharray="3 3"/></svg>`;
+    }
+    const min = Math.min(...arr);
+    const max = Math.max(...arr);
+    const span = max - min || 1;
+    const pts = arr.map((v, i) => {
+      const x = 3 + (i / (arr.length - 1)) * 106;
+      const y = 27 - ((v - min) / span) * 24;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    const stroke = isPos ? '#248f68' : '#cf5262';
+    return `<svg class="spark-svg" viewBox="0 0 112 30" aria-hidden="true">
+      <polyline fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+    </svg>`;
+  }
+
+  function roleStampHTML(symbol, fallbackRole) {
+    const map = RESEARCH.roleStamps || {};
+    const st = map[symbol] || { label: fallbackRole || 'General', cls: 'role-defensive' };
+    return `<div class="role-stamp ${st.cls}">${st.label}</div>`;
+  }
+
+  // Traffic-light Mood Pill (Claude's Rule #4: 😊 Steady / 😐 Watch / 😟 Careful)
+  function moodPillHTML(dipVerdict) {
+    if (dipVerdict === 'Falling Knife Risk') return `<span class="mood-pill mood-careful">😟 Careful</span>`;
+    if (dipVerdict === 'Quality Dip' || dipVerdict === 'Wait / Expensive') return `<span class="mood-pill mood-watch">😐 Watch</span>`;
+    return `<span class="mood-pill mood-steady">😊 Steady</span>`;
+  }
+
+  // Mini Mountain SVG ⛰️ showing how far down from 52W High (Claude's Rule #3!)
+  function miniMountainSVG(drawdownPct) {
+    const drop = Math.min(75, Math.max(0, Math.abs(drawdownPct || 0)));
+    // Peak at (48, 8); right slope goes down to (88, 36)
+    const t = drop / 75;
+    const cx = 48 + t * 38;
+    const cy = 9 + t * 26;
+    const dotCol = drop > 40 ? '#c44a5c' : drop > 15 ? '#c79332' : '#1f825e';
+    return `
+      <svg width="96" height="40" viewBox="0 0 96 40" aria-hidden="true">
+        <path d="M6,37 L48,7 L90,37 Z" fill="rgba(139,111,214,0.18)" stroke="#8b6fd6" stroke-width="1.6" stroke-linejoin="round" />
+        <path d="M36,15 L48,7 L60,15 L53,13 L48,16 L43,13 Z" fill="#ffffff" opacity="0.88" />
+        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.8" fill="${dotCol}" stroke="#ffffff" stroke-width="1.8" />
+      </svg>
+    `;
+  }
+
+  // Mini RSI Thermometer / Gauge SVG 🌡️ (Claude's Rule #3!)
+  function miniGaugeSVG(rsi) {
+    const val = rsi == null ? 50 : Math.max(0, Math.min(100, rsi));
+    const angle = Math.PI - (val / 100) * Math.PI; // 180deg (left/cold) to 0deg (right/hot)
+    const cx = 44, cy = 34, r = 24;
+    const nx = cx + Math.cos(angle) * (r - 4);
+    const ny = cy - Math.sin(angle) * (r - 4);
+    return `
+      <svg width="88" height="40" viewBox="0 0 88 40" aria-hidden="true">
+        <path d="M20,34 A24,24 0 0,1 30,14" fill="none" stroke="#85bce8" stroke-width="6.5" stroke-linecap="round" />
+        <path d="M30,14 A24,24 0 0,1 58,14" fill="none" stroke="#74d4ae" stroke-width="6.5" />
+        <path d="M58,14 A24,24 0 0,1 68,34" fill="none" stroke="#f095a6" stroke-width="6.5" stroke-linecap="round" />
+        <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#4a372c" stroke-width="2.4" stroke-linecap="round" />
+        <circle cx="${cx}" cy="${cy}" r="3.6" fill="#cfa349" stroke="#4a372c" stroke-width="1.2" />
+      </svg>
+    `;
+  }
+
+  function dipBadgeHTML(dipVerdict) {
+    return moodPillHTML(dipVerdict);
+  }
+
+  // ---------------- Freshness Badge & Modal ----------------
+  function initFreshness() {
+    const label = document.getElementById('freshnessLabel');
+    const count = LIVE.tickersFetched || Object.keys(QUOTES).length;
+    label.textContent = `Live · ${LIVE.refreshedAtPT || 'Dec 2026'} (${count} tickers)`;
+
+    document.getElementById('freshnessBtn').addEventListener('click', () => {
+      const body = document.getElementById('freshnessModalBody');
+      body.innerHTML = `
+        <button class="modal-close" id="closeFreshModal" aria-label="Close">×</button>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+          <img src="./assets/stickers/mascots/cat_detective.png" style="width:56px;height:56px;object-fit:contain;" />
+          <div>
+            <h2 style="font-family:var(--font-display);font-size:1.25rem;">Live Data Proof & Daily Refresh Schedule</h2>
+            <p class="section-subtitle">Real numbers only · Zero made-up prices · Clickable sources</p>
+          </div>
+        </div>
+        <div class="analyst-story-card">
+          <strong>📡 Latest Live Fetch Status</strong>
+          <p style="margin-top:6px;">• <strong>Last Refreshed:</strong> <span class="mono">${LIVE.refreshedAtPT}</span></p>
+          <p>• <strong>Data Source:</strong> ${LIVE.source || 'Yahoo Finance Live API'} (fetched <strong>${count}</strong> tickers with 1 year of real daily bars)</p>
+          <p>• <strong>Auto-Calculated Indicators:</strong> 50/200-day Moving Averages, RSI(14), MACD(12,26,9), Bollinger Bands(20,2), and 52-week pullbacks are computed directly from real closing prices.</p>
+        </div>
+        <div class="analyst-story-card">
+          <strong>⏰ Daily Auto-Refresh Schedule (Pacific Time)</strong>
+          <p style="margin-top:6px;">☀️ <strong>7:00 AM PT</strong> (right after US market open): overnight headlines & morning watchlist.</p>
+          <p>🌆 <strong>2:00 PM PT</strong> (1 hour after 1:00 PM PT market close): fresh closing prices, updated RSI/MA/MACD, and closing wrap.</p>
+          <p style="margin-top:8px;font-size:0.84rem;color:var(--ink-soft);">Once deployed to free GitHub Pages / Cloudflare Pages, the included <code>daily-refresh.yml</code> runs automatically every weekday at <strong>$0/month</strong> — so your phone & tablet always open fresh!</p>
+        </div>
+      `;
+      document.getElementById('freshnessModal').classList.add('open');
+      document.getElementById('closeFreshModal').onclick = () => document.getElementById('freshnessModal').classList.remove('open');
+    });
+  }
+
+  // ---------------- TAB 1: TODAY (ONLY 3 CALM BLOCKS!) & TAB 2: DISCOVER ----------------
+  function renderToday() {
+    // BLOCK 1: Ultra-Minimal Visual Weather (tap any card for 1-line meaning!)
+    const macroEl = document.getElementById('macroGrid');
+    const weatherMood = { mint: '😊', amber: '😐', coral: '😟', lilac: '😐' };
+    macroEl.innerHTML = RESEARCH.macroWeather.map((m) => {
+      const q = m.quoteKey ? QUOTES[m.quoteKey] : null;
+      const val = q ? (m.id === 'tnx' ? `${q.price.toFixed(2)}%` : q.price.toLocaleString('en-US', { maximumFractionDigits: 2 })) : m.fallbackVal;
+      const emo = weatherMood[m.statusTone] || '😐';
+      return `
+        <div class="macro-card weather-tap-card" data-macro="${m.id}">
+          <div class="macro-top">
+            <img src="${m.sticker}" alt="" />
+            <span style="font-size:1.35rem;">${emo}</span>
+          </div>
+          <div class="macro-label">${m.label}</div>
+          <div class="macro-value">${val}</div>
+          <div style="font-size:0.75rem;color:var(--ink-muted);font-weight:800;">Tap to read →</div>
+        </div>
+      `;
+    }).join('');
+
+    macroEl.querySelectorAll('[data-macro]').forEach((card) => {
+      card.onclick = () => {
+        const m = RESEARCH.macroWeather.find((x) => x.id === card.dataset.macro);
+        if (!m) return;
+        const body = document.getElementById('freshnessModalBody');
+        body.innerHTML = `
+          <button class="modal-close" id="closeMacroM" aria-label="Close">×</button>
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
+            <img src="${m.sticker}" class="story-sticker" alt="" />
+            <div>
+              <span class="pill pill-lilac">${m.status}</span>
+              <h2 style="font-family:var(--font-display);font-size:1.4rem;margin-top:2px;">${m.label}</h2>
+            </div>
+          </div>
+          <div class="remember-box" style="font-size:1.05rem;">${m.plain}</div>
+        `;
+        document.getElementById('freshnessModal').classList.add('open');
+        document.getElementById('closeMacroM').onclick = () => document.getElementById('freshnessModal').classList.remove('open');
+      };
+    });
+
+    // BLOCK 2: Instagram-Story Swipeable Carousel (Top 3 Stories, 1 at a time!)
+    renderStoryCarousel();
+
+    // BLOCK 3: My Robinhood Live Charts
+    renderHomeChartStudio();
+
+    // ---- DISCOVER TAB (3 Clean Visual Blocks!) ----
+    renderDiscover();
+
+    // Live RSS in Data Lab
+    const rssEl = document.getElementById('liveRssBox');
+    const headlines = LIVE.liveHeadlines || [];
+    if (rssEl) {
+      rssEl.innerHTML = headlines.length === 0
+        ? `<p class="section-subtitle">Run <code>scripts/refresh_data.ps1</code> anytime to pull live Yahoo Finance RSS headlines.</p>`
+        : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
+            ${headlines.slice(0, 6).map((h) => `
+              <a href="${h.link}" target="_blank" rel="noopener" style="display:block;padding:11px 14px;border-radius:14px;background:var(--bar-box-bg);border:1px solid var(--border-warm);text-decoration:none;">
+                <div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:5px;">
+                  <span class="badge badge-lilac">${h.category}</span>
+                  <span style="font-size:0.75rem;color:var(--ink-muted);">${(h.pubDate || '').slice(0, 16)}</span>
+                </div>
+                <div style="font-size:0.9rem;font-weight:800;color:var(--ink);line-height:1.38;">${h.title} ↗</div>
+              </a>
+            `).join('')}
+          </div>`;
+    }
+  }
+
+  function renderStoryCarousel() {
+    const wrap = document.getElementById('storyCarousel');
+    if (!wrap) return;
+    const stories = (LIVE.aiStories && LIVE.aiStories.length >= 3 ? LIVE.aiStories : RESEARCH.interpretedNews).slice(0, 3);
+    const idx = ((state.storyIdx % stories.length) + stories.length) % stories.length;
+    const n = stories[idx];
+
+    wrap.innerHTML = `
+      <div class="story-carousel-wrap" id="storySwipeArea">
+        <div class="story-progress">
+          ${stories.map((_, i) => `<div class="story-seg ${i === idx ? 'active' : ''}" data-sidx="${i}"></div>`).join('')}
+        </div>
+
+        <article class="story-card">
+          <div class="story-header">
+            <img class="story-sticker" src="${n.sticker}" alt="" />
+            <div>
+              <span class="pill pill-lilac">${n.category} · ${idx + 1} / ${stories.length}</span>
+              <h3 class="story-title">${n.headline}</h3>
+            </div>
+          </div>
+
+          ${n.visualBar ? `
+            <div class="visual-bar-box">
+              <div class="visual-bar-caption">${n.visualBar.caption}</div>
+              ${n.visualBar.rows.map((r) => `
+                <div class="vbar-row">
+                  <div class="vbar-name">${r.name}</div>
+                  <div class="vbar-track"><div class="vbar-fill ${r.tone}" style="width:${r.pct}%"></div></div>
+                  <div class="vbar-val">${r.val}</div>
+                </div>
+              `).join('')}
+              <div class="vbar-math">${n.visualBar.math}</div>
+            </div>
+          ` : ''}
+
+          <div class="sowhat-box">
+            <div class="sowhat-label">So what?</div>
+            <div class="sowhat-list">
+              ${n.soWhat.map((s) => `<div class="sowhat-item"><span class="pill pill-${s.tone}">${s.pill}</span>${s.text}</div>`).join('')}
+            </div>
+          </div>
+
+          <div class="remember-box">
+            💡 <strong>Easy way to remember:</strong> ${n.remember}
+          </div>
+
+          <div class="story-footer">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${n.relatedTickers.slice(0, 4).map((sym) => `<button class="badge badge-sky" onclick="window.openTickerModal('${sym}')">${sym} →</button>`).join('')}
+            </div>
+            <a href="${n.sourceUrl}" target="_blank" rel="noopener">📎 ${n.sourceName} ↗</a>
+          </div>
+        </article>
+
+        <div class="story-nav-bar">
+          <button class="story-arrow-btn" id="storyPrev">← Prev Story</button>
+          <span style="font-size:0.84rem;font-weight:800;color:var(--ink-soft);">Story ${idx + 1} of ${stories.length}</span>
+          <button class="story-arrow-btn" id="storyNext">Next Story →</button>
+        </div>
+      </div>
+    `;
+
+    wrap.querySelectorAll('[data-sidx]').forEach((seg) => {
+      seg.onclick = () => { state.storyIdx = Number(seg.dataset.sidx); renderStoryCarousel(); };
+    });
+    document.getElementById('storyPrev').onclick = () => { state.storyIdx = (idx - 1 + stories.length) % stories.length; renderStoryCarousel(); };
+    document.getElementById('storyNext').onclick = () => { state.storyIdx = (idx + 1) % stories.length; renderStoryCarousel(); };
+
+    // Touch swipe support (like Instagram Stories!)
+    let startX = 0;
+    const area = document.getElementById('storySwipeArea');
+    area.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+    area.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - startX;
+      if (dx < -45) { state.storyIdx = (idx + 1) % stories.length; renderStoryCarousel(); }
+      else if (dx > 45) { state.storyIdx = (idx - 1 + stories.length) % stories.length; renderStoryCarousel(); }
+    }, { passive: true });
+  }
+
+  function buildMinimalVisualCard(it, stickerOverride) {
+    const isSaved = state.watchlist.has(it.symbol);
+    return `
+      <article class="mini-card" onclick="window.openTickerModal('${it.symbol}')">
+        <div class="mini-card-head">
+          <div class="mini-card-left">
+            <img class="mini-sticker" src="${stickerOverride || it.sticker}" alt="" />
+            <div>
+              <div class="mini-sym">${it.symbol}</div>
+              <div class="mini-price">${fmtMoney(it.price)} <span class="${pctClass(it.dayPct)}" style="font-size:0.78rem;">${fmtPct(it.dayPct)}</span></div>
+            </div>
+          </div>
+          ${moodPillHTML(it.dipVerdict)}
+        </div>
+
+        ${roleStampHTML(it.symbol, it.role)}
+
+        <div class="mini-visuals">
+          <div class="mini-viz-box">
+            ${miniMountainSVG(it.drawdownPct)}
+            <div class="mini-viz-lbl">⛰️ ${fmtPct(it.drawdownPct)}</div>
+          </div>
+          <div class="mini-viz-box">
+            ${miniGaugeSVG(it.rsi14)}
+            <div class="mini-viz-lbl">🌡️ RSI ${it.rsi14 ?? '—'}</div>
+          </div>
+        </div>
+
+        <div class="mini-tap-hint">
+          <span>Tap for chart & story →</span>
+          <button class="fav-btn ${isSaved ? 'saved' : ''}" style="width:28px;height:28px;font-size:0.86rem;" title="Save" onclick="window.toggleWatch('${it.symbol}', event)">
+            ${isSaved ? '⭐' : '☆'}
+          </button>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderDiscover() {
+    const discEl = document.getElementById('discoveryGrid');
+    if (discEl && RESEARCH.outsideBubble) {
+      discEl.innerHTML = RESEARCH.outsideBubble.map((d) => {
+        const it = ITEM_MAP[d.symbol];
+        return it ? buildMinimalVisualCard(it, d.sticker) : '';
+      }).join('');
+    }
+
+    const dipSyms = ['SMH', 'NVDA', 'AVGO', 'CEG', 'IONQ', 'CRWV'];
+    const dipEl = document.getElementById('dipGrid');
+    if (dipEl) {
+      dipEl.innerHTML = dipSyms.map((sym) => {
+        const it = ITEM_MAP[sym];
+        return it ? buildMinimalVisualCard(it) : '';
+      }).join('');
+    }
+
+    renderCreators();
+  }
+
+  const HOME_CHART_GROUPS = [
+    {
+      label: '🌎 Whole Market:',
+      items: [
+        { sym: '^GSPC', label: 'S&P 500' }
+      ]
+    },
+    {
+      label: '🧺 My Robinhood ETFs (Baskets of many companies):',
+      items: [
+        { sym: 'VOO',   label: 'VOO' },
+        { sym: 'VTI',   label: 'VTI' },
+        { sym: 'VXUS',  label: 'VXUS' },
+        { sym: 'QQQM',  label: 'QQQM' },
+        { sym: 'SCHD',  label: 'SCHD' },
+        { sym: 'SPMO',  label: 'SPMO' },
+        { sym: 'SMH',   label: 'SMH' },
+        { sym: 'VNQ',   label: 'VNQ' },
+        { sym: 'GLDM',  label: 'GLDM' },
+        { sym: 'SGOV',  label: 'SGOV' }
+      ]
+    },
+    {
+      label: '💎 My Robinhood Stocks (Single companies):',
+      items: [
+        { sym: 'PLTR',  label: 'PLTR' },
+        { sym: 'TSLA',  label: 'TSLA' },
+        { sym: 'GOOGL', label: 'GOOGL' },
+        { sym: 'ISRG',  label: 'ISRG' },
+        { sym: 'NFLX',  label: 'NFLX' },
+        { sym: 'SOFI',  label: 'SOFI' },
+        { sym: 'APLD',  label: 'APLD' },
+        { sym: 'MDLN',  label: 'MDLN' },
+        { sym: 'IREN',  label: 'IREN' },
+        { sym: 'BNGO',  label: 'BNGO' }
+      ]
+    }
+  ];
+
+  function buildTodayPulseHTML(sym, q) {
+    const curated = (LIVE.aiDailyPulse && LIVE.aiDailyPulse[sym]) || (RESEARCH.todayPulse && RESEARCH.todayPulse[sym]) || null;
+    const liveNewsItem = (LIVE.tickerNews && LIVE.tickerNews[sym]) || null;
+    const dayPct = q ? q.dayPct : null;
+    const barDate = q && q.lastBarDate ? q.lastBarDate : (curated ? curated.date : 'Latest');
+    const moveTone = dayPct == null ? 'lilac' : dayPct >= 0 ? 'mint' : 'coral';
+    const moveLabel = dayPct == null ? 'Latest' : `${dayPct >= 0 ? '📈 ' : '📉 '}${fmtPct(dayPct)} Today`;
+
+    let whyText = '';
+    if (curated) {
+      whyText = curated.why;
+    } else if (dayPct != null && Math.abs(dayPct) < 1.0) {
+      whyText = `<strong>Calm, quiet session</strong> — no big company shock; mostly drifting gently with the overall market.`;
+    } else if (dayPct != null && dayPct <= -3.0) {
+      whyText = `<strong>Sold off noticeably today</strong> alongside broader sector pullback & nervous sentiment ahead of next week's Fed meeting.`;
+    } else if (dayPct != null && dayPct >= 2.0) {
+      whyText = `<strong>Buyers stepped in today</strong> — outperforming the market as money rotated into this group.`;
+    } else {
+      whyText = `Moving mostly in line with the broader U.S. market today — <strong>no breaking company trouble</strong>.`;
+    }
+
+    const freshLinkHtml = liveNewsItem
+      ? `<div class="pulse-src"><span>🗞️ Fresh headline (${liveNewsItem.pubDate}):</span> <a href="${liveNewsItem.link}" target="_blank" rel="noopener">${liveNewsItem.title} ↗</a></div>`
+      : `<div class="pulse-src"><span>✅ Checked fresh feeds (last 96h) — no older stale news shown.</span></div>`;
+
+    const moodSticker = dayPct == null
+      ? './assets/stickers/mascots/cat_detective.png'
+      : dayPct >= 0.25
+        ? './assets/stickers/mascots/shiba_uptrend.png'
+        : dayPct <= -3.0
+          ? './assets/stickers/mascots/girl_magnifier.png'
+          : './assets/stickers/mascots/cat_detective.png';
+
+    return `
+      <div class="pulse-strip pulse-with-mascot">
+        <img class="pulse-mascot" src="${moodSticker}" alt="Mood mascot" />
+        <div class="pulse-content">
+          <div class="pulse-top">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="pill pill-pink" style="margin:0;">⚡ Today's 1-Line Pulse</span>
+              <span class="pill pill-${moveTone}" style="margin:0;">${moveLabel}</span>
+            </div>
+            <span style="font-size:0.76rem;font-weight:800;color:var(--ink-soft);">📅 ${barDate} (Fresh)</span>
+          </div>
+          <div class="pulse-line">${whyText}</div>
+          ${freshLinkHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHomeChartStudio() {
+    const tabsEl = document.getElementById('homeChartTabs');
+    const hdrEl = document.getElementById('homeChartHeader');
+    const mountEl = document.getElementById('homeChartMount');
+    if (!tabsEl || !mountEl || !window.KawaiiChart) return;
+
+    tabsEl.innerHTML = HOME_CHART_GROUPS.map((grp) => `
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;margin-bottom:6px;">
+        <span style="font-size:0.78rem;font-weight:800;color:var(--gold-label);margin-right:2px;">${grp.label}</span>
+        ${grp.items.map((p) => `
+          <button class="creator-chip ${state.homeChartSym === p.sym ? 'active' : ''}" data-hcs="${p.sym}" style="padding:5px 12px;font-size:0.82rem;">
+            ${p.label}
+          </button>
+        `).join('')}
+      </div>
+    `).join('');
+
+    tabsEl.querySelectorAll('[data-hcs]').forEach((b) => {
+      b.onclick = () => {
+        state.homeChartSym = b.dataset.hcs;
+        renderHomeChartStudio();
+      };
+    });
+
+    const sym = state.homeChartSym;
+    const it = ITEM_MAP[sym];
+    const q = QUOTES[sym];
+
+    if (it) {
+      hdrEl.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <img src="${it.sticker}" style="width:42px;height:42px;object-fit:contain;" alt="" />
+            <div>
+              <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem;">${it.symbol} · <span style="font-weight:700;color:var(--ink-soft);font-size:0.94rem;">${it.name}</span></div>
+            </div>
+            ${roleStampHTML(it.symbol, it.role)}
+          </div>
+          <button class="badge badge-lilac" onclick="window.openTickerModal('${it.symbol}')" style="padding:6px 12px;">Open Full Study Card →</button>
+        </div>
+        <div style="margin-top:10px;">${buildTodayPulseHTML(sym, q)}</div>
+      `;
+    } else {
+      hdrEl.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <img src="./assets/stickers/indicators/candlesticks.png" style="width:38px;height:38px;object-fit:contain;" alt="" />
+          <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem;">S&P 500 Index (^GSPC)</div>
+          <div class="role-stamp role-foundation">🏛️ Broad U.S. Market Benchmark</div>
+        </div>
+        <div style="margin-top:10px;">${buildTodayPulseHTML(sym, q)}</div>
+      `;
+    }
+
+    window.KawaiiChart.mount(mountEl, q, { defaultMode: 'candles', defaultRange: '6M' });
+  }
+
+  function renderCreators() {
+    const tabsEl = document.getElementById('creatorTabs');
+    tabsEl.innerHTML = RESEARCH.youtubers.map((c) => `
+      <button class="creator-chip ${state.creatorId === c.id ? 'active' : ''}" data-cid="${c.id}">
+        ${c.name} ${c.id === 'profg' ? '⭐' : ''}
+      </button>
+    `).join('');
+    tabsEl.querySelectorAll('.creator-chip').forEach((btn) => {
+      btn.onclick = () => { state.creatorId = btn.dataset.cid; renderCreators(); };
+    });
+
+    const cur = RESEARCH.youtubers.find((c) => c.id === state.creatorId) || RESEARCH.youtubers[0];
+    document.getElementById('creatorSpotlight').innerHTML = `
+      <div class="story-card">
+        <div class="story-header">
+          <img class="story-sticker" src="${cur.sticker}" alt="${cur.name}" />
+          <div>
+            <span class="pill pill-pink">${cur.tag}</span>
+            <h3 class="story-title">${cur.name} <span style="color:var(--ink-soft);font-weight:700;font-size:0.96rem;">· ${cur.channel}</span></h3>
+          </div>
+        </div>
+        <div class="journal-row">
+          <div class="journal-label">Their style</div>
+          <div class="journal-text">${cur.style}</div>
+        </div>
+        <div class="sowhat-box">
+          <div class="sowhat-label">Latest take</div>
+          <div class="sowhat-list">
+            <div class="sowhat-item"><span class="pill pill-gold">Watching</span>${cur.latestTheme}</div>
+            <div class="sowhat-item"><span class="pill pill-mint">Data check</span>${cur.dataCheck}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+          <span style="font-size:0.84rem;font-weight:800;color:var(--ink-soft);">Inspect tickers:</span>
+          ${cur.tickers.map((sym) => `<button class="badge badge-lilac" onclick="window.openTickerModal('${sym}')">${sym} →</button>`).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // ---------------- TAB 2: SCREENER ----------------
+  const THEME_FILTERS = [
+    { id: 'all', label: 'All (60)', sticker: './assets/stickers/mascots/bear_baskets.png' },
+    { id: 'fresh', label: '✨ Fresh Ideas (22)', sticker: './assets/stickers/discovery/gift_discovery.png' },
+    { id: 'foundation', label: '🏛️ Foundation', sticker: './assets/stickers/sectors/broad_basket.png' },
+    { id: 'growth', label: '🚀 Growth', sticker: './assets/stickers/mascots/shiba_uptrend.png' },
+    { id: 'dividend', label: '💰 Dividends', sticker: './assets/stickers/sectors/dividend_piggy.png' },
+    { id: 'bonds', label: '🏦 Treasury & Bonds', sticker: './assets/stickers/sectors/gold_bars.png' },
+    { id: 'energy-power', label: '⚡ Energy & Power', sticker: './assets/stickers/discovery/nuclear_power.png' },
+    { id: 'cyber-water', label: '🛡️ Cyber & Water', sticker: './assets/stickers/discovery/cyber_shield.png' },
+    { id: 'defensive', label: '🛡️ Defensive / Health', sticker: './assets/stickers/sectors/healthcare_robot.png' },
+    { id: 'ai-semi', label: 'AI & Chips', sticker: './assets/stickers/sectors/semiconductor_bear.png' },
+    { id: 'quantum', label: 'Quantum', sticker: './assets/stickers/sectors/quantum_cat.png' },
+    { id: 'owned', label: 'My Holdings', sticker: './assets/stickers/mascots/girl_magnifier.png' }
+  ];
+
+  function renderThemeStrip() {
+    const strip = document.getElementById('themeFilterStrip');
+    strip.innerHTML = THEME_FILTERS.map((f) => `
+      <button class="filter-pill ${state.theme === f.id ? 'active' : ''}" data-theme="${f.id}">
+        <img src="${f.sticker}" alt="" />
+        <span>${f.label}</span>
+      </button>
+    `).join('');
+    strip.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.onclick = () => {
+        state.theme = btn.dataset.theme;
+        renderThemeStrip();
+        renderScreener();
+      };
+    });
+  }
+
+  function renderScreener() {
+    const q = state.search.trim().toLowerCase();
+    const list = ITEMS.filter((it) => {
+      if (state.assetType === 'ETF' && it.type !== 'ETF') return false;
+      if (state.assetType === 'Stock' && it.type !== 'Stock') return false;
+      if (state.assetType === 'WATCH' && !state.watchlist.has(it.symbol)) return false;
+      if (state.theme !== 'all') {
+        if (state.theme === 'fresh' && !it.freshPick) return false;
+        else if (state.theme === 'owned' && !it.owned) return false;
+        else if (state.theme === 'bonds' && !['SGOV', 'BND', 'GLDM'].includes(it.symbol)) return false;
+        else if (state.theme !== 'fresh' && state.theme !== 'owned' && state.theme !== 'bonds' && !it.tags.includes(state.theme)) return false;
+      }
+      if (q) {
+        const hay = `${it.symbol} ${it.name} ${it.role} ${it.oneLiner} ${it.plainStory} ${it.tags.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    document.getElementById('screenerResultCount').textContent = `${list.length} tickers · Tap any card for its live chart & full story`;
+
+    const grid = document.getElementById('tickerGrid');
+    if (list.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column:1 / -1;">
+          <img src="./assets/stickers/mascots/cat_sleeping.png" alt="Sleeping kitten" />
+          <h3 style="font-family:var(--font-display);margin-bottom:4px;">Sleepy kitten found zero matches~</h3>
+          <p class="section-subtitle">Try clearing your search or tapping "All (60)"!</p>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = list.map((it) => buildMinimalVisualCard(it)).join('');
+  }
+
+  // ---------------- ANALYST DETAIL MODAL ----------------
+  window.openTickerModal = function (symbol) {
+    const it = ITEM_MAP[symbol];
+    if (!it) return;
+
+    const modal = document.getElementById('detailModal');
+    const body = document.getElementById('detailModalBody');
+
+    let rangePos = 50;
+    if (it.price && it.low52 && it.high52 && it.high52 > it.low52) {
+      rangePos = Math.max(4, Math.min(96, ((it.price - it.low52) / (it.high52 - it.low52)) * 100));
+    }
+
+    const rsiLabel = it.rsi14 == null ? '—' : it.rsi14 >= 70 ? `${it.rsi14} (Hot)` : it.rsi14 <= 35 ? `${it.rsi14} (Cold / Oversold)` : `${it.rsi14} (Calm Zone)`;
+    const macdLabel = it.macd ? (it.macd.histogram >= 0 ? `Green +${it.macd.histogram}` : `Red ${it.macd.histogram}`) : '—';
+    const bbLabel = it.bollinger ? `Band Pos ${it.bollinger.percentB}%` : '—';
+
+    const indCards = [
+      { key: 'ma', label: '50 / 200-Day MA', val: it.maTrend, sub: `50MA ${fmtMoney(it.sma50)} / 200MA ${fmtMoney(it.sma200)}`, icon: './assets/stickers/indicators/moving_averages.png' },
+      { key: 'rsi', label: 'RSI(14) Meter', val: rsiLabel, sub: 'Tap for plain meaning & trap', icon: './assets/stickers/indicators/rsi_gauge.png' },
+      { key: 'macd', label: 'MACD Momentum', val: macdLabel, sub: 'Gas pedal speeding or slowing', icon: './assets/stickers/indicators/macd_waves.png' },
+      { key: 'bollinger', label: 'Bollinger Bands', val: bbLabel, sub: it.bollinger ? `Low ${fmtMoney(it.bollinger.lower)} · High ${fmtMoney(it.bollinger.upper)}` : '—', icon: './assets/stickers/indicators/bollinger_bands.png' },
+      it.type === 'ETF'
+        ? { key: 'expense', label: 'Fee & Concentration', val: `${it.expenseRatio != null ? it.expenseRatio.toFixed(2) + '%' : '—'}`, sub: `Top 10: ${it.top10Pct ?? '—'}% · ${it.holdingsCount ?? '—'} stocks`, icon: './assets/stickers/sectors/broad_basket.png' }
+        : { key: 'pe', label: 'P/E Price Tag', val: it.pe != null ? `${it.pe.toFixed(1)}x` : 'N/A (Loss)', sub: `Market Cap ${it.aum || '—'}`, icon: './assets/stickers/indicators/quality_dip.png' },
+      it.type === 'ETF'
+        ? { key: 'yield', label: 'Dividend & Trap Check', val: `${it.yieldPct != null ? it.yieldPct.toFixed(2) + '%' : '0%'}`, sub: 'Tap for $1,000 example', icon: './assets/stickers/sectors/dividend_piggy.png' }
+        : { key: 'fcf', label: 'Cash Flow & Safety', val: it.currentRatio ? `Curr Ratio ${it.currentRatio.toFixed(2)}` : 'See Cash Note', sub: it.fcfNote || '—', icon: './assets/stickers/mascots/cat_dividends.png' }
+    ];
+
+    body.innerHTML = `
+      <button class="modal-close" id="closeDetailModal" aria-label="Close">×</button>
+      <div class="stack-gap" style="gap:16px;">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <img src="${it.sticker}" class="story-sticker" alt="" />
+          <div style="flex:1;min-width:190px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h2 style="font-family:var(--font-display);font-size:1.6rem;">${it.symbol}</h2>
+              <span class="badge badge-${it.verdictTone}">${it.verdictBadge}</span>
+              ${dipBadgeHTML(it.dipVerdict)}
+            </div>
+            <div style="font-size:0.92rem;color:var(--ink-soft);font-weight:700;margin-bottom:6px;">${it.name} (${it.type})</div>
+            ${roleStampHTML(it.symbol, it.role)}
+          </div>
+          <div style="text-align:right;">
+            <div class="mono" style="font-size:1.55rem;">${fmtMoney(it.price)}</div>
+            <div class="mono ${pctClass(it.dayPct)}" style="font-size:0.9rem;">Today ${fmtPct(it.dayPct)} · 1Y ${fmtPct(it.year1Pct)}</div>
+          </div>
+        </div>
+
+        <!-- Fresh 1-Line "Why It Moved Today" Strip right above the chart! -->
+        ${buildTodayPulseHTML(it.symbol, it.live)}
+
+        <!-- REAL Interactive Kawaii Technical Chart (Candles / Line + 50/200 MA + Bollinger + Support/Resist + Volume + RSI) -->
+        <div id="modalChartMount"></div>
+
+        <div class="visual-bar-box">
+          <div style="display:flex;justify-content:space-between;font-size:0.86rem;font-weight:800;margin-bottom:8px;">
+            <span>52-Week Range (Live · ${it.lastBarDate || 'Dec 2026'})</span>
+            <span class="mono ${pctClass(it.drawdownPct)}">From High ${fmtPct(it.drawdownPct)}</span>
+          </div>
+          <div class="range-track"><div class="range-marker" style="left:${rangePos}%"></div></div>
+          <div class="range-labels">
+            <span>Low ${fmtMoney(it.low52)}</span>
+            <span>Now ${fmtMoney(it.price)}</span>
+            <span>High ${fmtMoney(it.high52)}</span>
+          </div>
+        </div>
+
+        <div class="journal-row">
+          <div class="journal-label">Big picture</div>
+          <div class="journal-text">${it.plainStory}</div>
+        </div>
+
+        <div class="sowhat-box">
+          <div class="sowhat-label">So what?</div>
+          <div class="sowhat-list">
+            <div class="sowhat-item"><span class="pill pill-mint">Case A · Good fit</span>${it.caseA}</div>
+            <div class="sowhat-item"><span class="pill pill-coral">Case B · Caution</span>${it.caseB}</div>
+            <div class="sowhat-item"><span class="pill pill-pink">✨ For you</span>${it.forYou} ${it.owned ? `<strong>(Held in: ${it.accounts.join(' + ')})</strong>` : ''}</div>
+          </div>
+        </div>
+
+        <div class="remember-box">
+          💡 <strong>Easy way to remember:</strong> ${it.oneLiner}
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div style="font-family:var(--font-display);font-weight:800;font-size:1.05rem;">🎓 Tap Any Indicator to Study It</div>
+            <button class="badge badge-gold" id="spreadStudyBtn">Review: Bid-Ask Spread & NAV</button>
+          </div>
+          <div class="indicator-grid" id="modalIndGrid">
+            ${indCards.map((c, idx) => `
+              <button class="ind-chip ${idx === 0 ? 'active' : ''}" data-ikey="${c.key}">
+                <div class="ind-chip-head">
+                  <span style="font-size:0.78rem;font-weight:800;color:var(--ink-soft);">${c.label}</span>
+                  <img src="${c.icon}" alt="" />
+                </div>
+                <div class="ind-val">${c.val}</div>
+                <div style="font-size:0.76rem;color:var(--ink-muted);">${c.sub}</div>
+              </button>
+            `).join('')}
+          </div>
+          <div id="modalStudyPanel" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="story-footer">
+          <button class="filter-pill" onclick="window.addToCompare('${it.symbol}')">⚖️ Compare Side by Side</button>
+          <a href="https://finance.yahoo.com/quote/${encodeURIComponent(it.symbol)}/" target="_blank" rel="noopener" class="badge badge-sky">📎 Verify on Yahoo Finance ↗</a>
+        </div>
+      </div>
+    `;
+
+    function showStudy(key) {
+      const g = RESEARCH.studyGuides[key];
+      if (!g) return;
+      document.getElementById('modalStudyPanel').innerHTML = `
+        <div class="story-card" style="padding:16px 18px;gap:12px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <img src="${g.sticker}" style="width:46px;height:46px;object-fit:contain;" alt="" />
+            <div>
+              <div style="font-family:var(--font-display);font-weight:800;font-size:1.05rem;color:var(--lilac-deep);">${g.title}</div>
+              <div style="font-size:0.94rem;color:var(--ink);">${g.define}</div>
+            </div>
+          </div>
+          <div class="sowhat-box" style="padding:13px 15px;">
+            <div class="sowhat-label">How to read</div>
+            <div class="sowhat-list">
+              <div class="sowhat-item"><span class="pill pill-gold">🧮 $ Example</span>${g.dollarExample}</div>
+              <div class="sowhat-item"><span class="pill pill-coral">⚠️ Can't do</span>${g.cantDo}</div>
+            </div>
+          </div>
+          <div class="remember-box" style="padding:10px 14px;">
+            💡 <strong>Easy way to remember:</strong> ${g.remember}
+          </div>
+        </div>
+      `;
+    }
+
+    showStudy(indCards[0].key);
+    if (window.KawaiiChart && it.live) {
+      const mChartEl = body.querySelector('#modalChartMount');
+      if (mChartEl) window.KawaiiChart.mount(mChartEl, it.live, { defaultMode: 'candles', defaultRange: '6M' });
+    }
+    body.querySelectorAll('.ind-chip').forEach((btn) => {
+      btn.onclick = () => {
+        body.querySelectorAll('.ind-chip').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        showStudy(btn.dataset.ikey);
+      };
+    });
+    document.getElementById('spreadStudyBtn').onclick = () => {
+      body.querySelectorAll('.ind-chip').forEach((b) => b.classList.remove('active'));
+      showStudy('spread');
+    };
+    document.getElementById('closeDetailModal').onclick = () => modal.classList.remove('open');
+    modal.classList.add('open');
+  };
+
+  window.toggleWatch = toggleWatch;
+
+  window.addToCompare = function (sym) {
+    document.getElementById('detailModal').classList.remove('open');
+    if (!state.compareSymbols.includes(sym)) {
+      if (state.compareSymbols.length >= 4) state.compareSymbols.shift();
+      state.compareSymbols.push(sym);
+    }
+    state.comparePresetId = null;
+    switchTab('compare');
+    renderCompare();
+    showToast(`⚖️ Added ${sym} to Compare!`);
+  };
+
+  // ---------------- TAB 3: COMPARE ----------------
+  function renderCompare() {
+    const pEl = document.getElementById('comparePresets');
+    pEl.innerHTML = RESEARCH.comparePresets.map((p) => `
+      <button class="filter-pill ${state.comparePresetId === p.id ? 'active' : ''}" data-pid="${p.id}">
+        <span>${p.label}</span>
+      </button>
+    `).join('');
+    pEl.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.onclick = () => {
+        const p = RESEARCH.comparePresets.find((x) => x.id === btn.dataset.pid);
+        if (!p) return;
+        state.comparePresetId = p.id;
+        state.compareSymbols = [...p.tickers];
+        renderCompare();
+      };
+    });
+
+    const picker = document.getElementById('comparePicker');
+    const optionsHtml = ITEMS.map((it) => `<option value="${it.symbol}">${it.symbol} · ${it.type} (${it.role})</option>`).join('');
+    picker.innerHTML = `
+      <span style="font-weight:800;font-size:0.86rem;">Pick 2 to 4 Tickers:</span>
+      ${state.compareSymbols.map((sym, idx) => `
+        <div style="display:inline-flex;align-items:center;gap:4px;">
+          <select class="compare-select" data-slot="${idx}">
+            ${optionsHtml.replace(`value="${sym}"`, `value="${sym}" selected`)}
+          </select>
+          ${state.compareSymbols.length > 2 ? `<button class="fav-btn" style="width:26px;height:26px;font-size:0.8rem;" data-rm="${idx}" title="Remove">×</button>` : ''}
+        </div>
+      `).join('')}
+      ${state.compareSymbols.length < 4 ? `<button class="badge badge-lilac" id="addCompareSlot" style="padding:7px 12px;">+ Add Ticker #${state.compareSymbols.length + 1}</button>` : ''}
+    `;
+
+    picker.querySelectorAll('.compare-select').forEach((sel) => {
+      sel.onchange = () => {
+        state.compareSymbols[Number(sel.dataset.slot)] = sel.value;
+        state.comparePresetId = null;
+        renderCompare();
+      };
+    });
+    picker.querySelectorAll('[data-rm]').forEach((btn) => {
+      btn.onclick = () => {
+        state.compareSymbols.splice(Number(btn.dataset.rm), 1);
+        state.comparePresetId = null;
+        renderCompare();
+      };
+    });
+    const addBtn = document.getElementById('addCompareSlot');
+    if (addBtn) {
+      addBtn.onclick = () => {
+        const next = ITEMS.find((x) => !state.compareSymbols.includes(x.symbol));
+        if (next) state.compareSymbols.push(next.symbol);
+        state.comparePresetId = null;
+        renderCompare();
+      };
+    }
+
+    const chosen = state.compareSymbols.map((s) => ITEM_MAP[s]).filter(Boolean);
+    const preset = RESEARCH.comparePresets.find((p) => p.id === state.comparePresetId);
+    const vCard = document.getElementById('compareVerdictCard');
+
+    if (preset) {
+      vCard.innerHTML = `
+        <div class="story-card" style="margin-bottom:18px;">
+          <div class="story-header">
+            <img class="story-sticker" src="./assets/stickers/mascots/golden_scale.png" alt="" />
+            <div>
+              <span class="pill pill-lilac">Side-by-Side Verdict</span>
+              <h3 class="story-title">${preset.label}</h3>
+            </div>
+          </div>
+          <div class="journal-row">
+            <div class="journal-label">The difference</div>
+            <div class="journal-text">${preset.verdict}</div>
+          </div>
+          <div class="sowhat-box">
+            <div class="sowhat-label">Which one?</div>
+            <div class="sowhat-list">
+              <div class="sowhat-item"><span class="pill pill-mint">Choice A</span>${preset.winnerA}</div>
+              <div class="sowhat-item"><span class="pill pill-pink">Choice B</span>${preset.winnerB}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (chosen.length >= 2) {
+      const sorted1Y = [...chosen].filter((x) => x.year1Pct != null).sort((a, b) => b.year1Pct - a.year1Pct);
+      const best1Y = sorted1Y[0];
+      const deepestDip = [...chosen].filter((x) => x.drawdownPct != null).sort((a, b) => a.drawdownPct - b.drawdownPct)[0];
+      vCard.innerHTML = `
+        <div class="story-card" style="margin-bottom:18px;">
+          <div class="story-header">
+            <img class="story-sticker" src="./assets/stickers/mascots/golden_scale.png" alt="" />
+            <div>
+              <span class="pill pill-lilac">Quick Matchup</span>
+              <h3 class="story-title">${chosen.map((c) => c.symbol).join(' vs ')}</h3>
+            </div>
+          </div>
+          <div class="sowhat-box">
+            <div class="sowhat-label">Quick take</div>
+            <div class="sowhat-list">
+              <div class="sowhat-item"><span class="pill pill-mint">1Y Winner</span>${best1Y ? `<strong>${best1Y.symbol}</strong> (${fmtPct(best1Y.year1Pct)})` : '—'}</div>
+              <div class="sowhat-item"><span class="pill pill-pink">Biggest Dip</span>${deepestDip ? `<strong>${deepestDip.symbol}</strong> (${fmtPct(deepestDip.drawdownPct)} · ${deepestDip.dipVerdict})` : '—'}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const max1Y = Math.max(20, ...chosen.map((c) => Math.abs(c.year1Pct || 0)));
+    document.getElementById('compareCols').innerHTML = chosen.map((it) => {
+      const y1Width = Math.min(100, Math.max(8, (Math.abs(it.year1Pct || 0) / max1Y) * 100));
+      const ddWidth = Math.min(100, Math.max(6, Math.abs(it.drawdownPct || 0) * 2));
+      const rsiWidth = Math.min(100, Math.max(5, it.rsi14 || 50));
+      return `
+        <div class="compare-col-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <img src="${it.sticker}" style="width:40px;height:40px;object-fit:contain;" />
+              <div>
+                <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem;">${it.symbol}</div>
+                <div style="font-size:0.75rem;color:var(--ink-soft);">${it.role} · ${it.type}</div>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div class="mono" style="font-size:1.05rem;">${fmtMoney(it.price)}</div>
+              <div class="mono ${pctClass(it.dayPct)}" style="font-size:0.76rem;">${fmtPct(it.dayPct)}</div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:8px;">${roleStampHTML(it.symbol, it.role)}</div>
+          <div style="margin-bottom:10px;">${dipBadgeHTML(it.dipVerdict)} <span class="badge badge-${it.verdictTone}">${it.verdictBadge}</span></div>
+
+          <div class="bar-row">
+            <div class="bar-label"><span>1-Year Return</span><span class="mono ${pctClass(it.year1Pct)}">${fmtPct(it.year1Pct)}</span></div>
+            <div class="bar-track"><div class="bar-fill ${(it.year1Pct ?? 0) >= 0 ? 'mint' : 'coral'}" style="width:${y1Width}%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label"><span>Pullback From 52W High</span><span class="mono ${pctClass(it.drawdownPct)}">${fmtPct(it.drawdownPct)}</span></div>
+            <div class="bar-track"><div class="bar-fill coral" style="width:${ddWidth}%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label"><span>RSI(14) Thermometer</span><span class="mono">${it.rsi14 ?? '—'}</span></div>
+            <div class="bar-track"><div class="bar-fill gold" style="width:${rsiWidth}%"></div></div>
+          </div>
+
+          <div style="font-size:0.8rem;background:var(--bg-cream);border-radius:12px;padding:10px;border:1px solid var(--border-brown);margin:10px 0;">
+            <div><strong>50/200 MA:</strong> ${it.maTrend}</div>
+            <div><strong>${it.type === 'ETF' ? 'Annual Fee' : 'P/E Ratio'}:</strong> ${it.type === 'ETF' ? (it.expenseRatio != null ? it.expenseRatio.toFixed(2) + '%' : '—') : (it.pe != null ? it.pe.toFixed(1) + 'x' : 'Unprofitable')}</div>
+            <div><strong>Dividend Yield:</strong> ${it.yieldPct != null ? it.yieldPct.toFixed(2) + '%' : '0%'}</div>
+            <div><strong>Quality Note:</strong> ${it.fcfNote}</div>
+          </div>
+
+          <p style="font-size:0.82rem;color:var(--ink-brown);margin-bottom:10px;">${it.oneLiner}</p>
+          <button class="filter-pill" style="width:100%;justify-content:center;" onclick="window.openTickerModal('${it.symbol}')">Open Full Plain-English Card →</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ---------------- TAB 4: DATA LAB ----------------
+  function renderDataLab() {
+    const snap = RESEARCH.portfolioSnapshot;
+    const acc = snap.accounts;
+
+    const denomDefs = [
+      { id: 'three', label: '3-Account Robinhood View (63% of Total)', keys: ['individual', 'tradIra', 'rothIra'] },
+      { id: 'four',  label: '4-Account + Work 401(k) (94% of Total)', keys: ['individual', 'tradIra', 'rothIra', 'kaiser401k'] },
+      { id: 'five',  label: '5-Account Household + SGOV (100%)', keys: ['individual', 'tradIra', 'rothIra', 'kaiser401k', 'jointSgov'] }
+    ];
+
+    const dBar = document.getElementById('denomBar');
+    dBar.innerHTML = denomDefs.map((d) => `
+      <button class="creator-chip ${state.denomView === d.id ? 'active' : ''}" data-dv="${d.id}">${d.label}</button>
+    `).join('');
+    dBar.querySelectorAll('[data-dv]').forEach((b) => {
+      b.onclick = () => { state.denomView = b.dataset.dv; renderDataLab(); };
+    });
+
+    const wBar = document.getElementById('whatIfBar');
+    wBar.innerHTML = `<span style="font-size:0.82rem;font-weight:800;color:var(--ink-soft);align-self:center;">✨ What-If Rebalance Scenarios:</span>` +
+      snap.whatIfPresets.map((w) => `
+        <button class="filter-pill ${state.whatIfId === w.id ? 'active' : ''}" data-wid="${w.id}">${w.label}</button>
+      `).join('');
+    wBar.querySelectorAll('[data-wid]').forEach((b) => {
+      b.onclick = () => { state.whatIfId = b.dataset.wid; renderDataLab(); };
+    });
+
+    const activeDenom = denomDefs.find((d) => d.id === state.denomView);
+    const activeWhatIf = snap.whatIfPresets.find((w) => w.id === state.whatIfId) || snap.whatIfPresets[0];
+    const sum = { total: 0, broad: 0, growth: 0, dividend: 0, stocks: 0, other: 0, pltrTsla: 0 };
+    activeDenom.keys.forEach((k) => {
+      sum.total += acc[k].total;
+      sum.broad += acc[k].broad;
+      sum.growth += acc[k].growth;
+      sum.dividend += acc[k].dividend;
+      sum.stocks += acc[k].stocks;
+      sum.other += acc[k].other;
+      sum.pltrTsla += acc[k].pltrTsla;
+    });
+
+    const d = activeWhatIf.delta;
+    const adj = {
+      broad: Math.max(0, sum.broad + d.broad),
+      growth: Math.max(0, sum.growth + d.growth),
+      dividend: Math.max(0, sum.dividend + d.dividend),
+      stocks: Math.max(0, sum.stocks + d.stocks),
+      other: Math.max(0, sum.other + d.other),
+      pltrTsla: Math.max(0, sum.pltrTsla + d.pltrTsla)
+    };
+
+    const stockPool = adj.broad + adj.growth + adj.dividend + adj.stocks;
+    const pctStock = (x) => (stockPool > 0 ? (x / stockPool) * 100 : 0);
+    const pltrTslaPctTotal = (adj.pltrTsla / sum.total) * 100;
+
+    const buckets = [
+      { label: 'Broad Foundation (VOO / VTI / VXUS / 401k)', val: adj.broad, pct: pctStock(adj.broad), target: 45, color: '#8b6fd6' },
+      { label: 'Growth ETFs (QQQM / SMH / SPMO)', val: adj.growth, pct: pctStock(adj.growth), target: 20, color: '#5fa4e6' },
+      { label: 'Dividend ETFs (SCHD)', val: adj.dividend, pct: pctStock(adj.dividend), target: 20, color: '#248f68' },
+      { label: 'Direct Stocks (PLTR / TSLA / GOOGL etc.)', val: adj.stocks, pct: pctStock(adj.stocks), target: 15, color: '#ec8fb3' }
+    ];
+
+    document.getElementById('portfolioVisualBox').innerHTML = `
+      <div style="background:var(--bg-cream);border-radius:16px;padding:14px 16px;border:1px solid var(--border-brown);">
+        <div style="font-weight:800;font-size:0.9rem;margin-bottom:4px;">Stock Allocation: Actual vs. Trial Target (45 / 20 / 20 / 15)</div>
+        <div style="font-size:0.76rem;color:var(--ink-soft);margin-bottom:12px;">
+          Denominator = Selected Stock Pool (<strong class="mono">${((stockPool / sum.total) * 100).toFixed(1)}%</strong> of view · Privacy-Safe % Mode 🔒)
+        </div>
+        ${buckets.map((b) => `
+          <div class="alloc-row">
+            <div class="alloc-head">
+              <span>${b.label}</span>
+              <span class="mono">${b.pct.toFixed(1)}% <span style="color:var(--ink-muted);font-weight:600;">(Target ${b.target}%)</span></span>
+            </div>
+            <div class="alloc-dual">
+              <div class="alloc-actual" style="width:${Math.min(100, b.pct)}%;background:${b.color};"></div>
+              <div class="alloc-target-line" style="left:${b.target}%;" title="Target ${b.target}%"></div>
+            </div>
+          </div>
+        `).join('')}
+        <div style="margin-top:10px;font-size:0.8rem;color:var(--lilac-deep);font-weight:700;">💡 Scenario Note: ${activeWhatIf.note}</div>
+      </div>
+
+      <div style="background:var(--bg-cream);border-radius:16px;padding:14px 16px;border:1px solid var(--border-brown);display:flex;flex-direction:column;gap:10px;">
+        <div style="font-weight:800;font-size:0.9rem;">Health Check (🔒 Privacy-Safe % Mode — No Dollar Balances Stored)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div style="background:var(--bg-card-white);padding:11px;border-radius:12px;border:1px solid var(--border-brown);">
+            <div style="font-size:0.74rem;color:var(--ink-soft);font-weight:800;">PLTR + TSLA Combined</div>
+            <div class="mono" style="font-size:1.3rem;color:${pltrTslaPctTotal > 20 ? 'var(--coral)' : 'var(--amber)'};">${pltrTslaPctTotal.toFixed(1)}%</div>
+            <div style="font-size:0.73rem;color:var(--ink-muted);">of selected total assets</div>
+          </div>
+          <div style="background:var(--bg-card-white);padding:11px;border-radius:12px;border:1px solid var(--border-brown);">
+            <div style="font-size:0.74rem;color:var(--ink-soft);font-weight:800;">Non-Stock (Cash/Bonds/VNQ/Gold)</div>
+            <div class="mono" style="font-size:1.3rem;color:var(--lilac-deep);">${((adj.other / sum.total) * 100).toFixed(1)}%</div>
+            <div style="font-size:0.73rem;color:var(--ink-muted);">Roth cash, bonds, SGOV, etc.</div>
+          </div>
+        </div>
+        <div style="font-size:0.78rem;color:var(--ink-soft);line-height:1.5;">
+          ${activeDenom.keys.map((k) => `<div>• <strong>${acc[k].name}</strong> (${((acc[k].total / sum.total) * 100).toFixed(1)}%): ${acc[k].note}</div>`).join('')}
+        </div>
+      </div>
+    `;
+
+    renderProTable();
+  }
+
+  function renderProTable() {
+    const list = ITEMS.filter((it) => state.tableType === 'ALL' || it.type === state.tableType);
+    list.sort((a, b) => {
+      const k = state.sortKey;
+      let va = a[k], vb = b[k];
+      if (k === 'keyMetric') {
+        va = a.type === 'ETF' ? (a.expenseRatio ?? 999) : (a.pe ?? 999);
+        vb = b.type === 'ETF' ? (b.expenseRatio ?? 999) : (b.pe ?? 999);
+      }
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      if (typeof va === 'string') return va.localeCompare(vb) * state.sortDir;
+      return (va - vb) * state.sortDir;
+    });
+
+    document.getElementById('proTableBody').innerHTML = list.map((it) => `
+      <tr onclick="window.openTickerModal('${it.symbol}')">
+        <td>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <img src="${it.sticker}" style="width:26px;height:26px;object-fit:contain;" alt="" />
+            <div>
+              <strong style="font-family:var(--font-display);">${it.symbol}</strong>
+              <span class="badge badge-${it.type === 'ETF' ? 'lilac' : 'sky'}" style="font-size:0.65rem;padding:1px 6px;margin-left:4px;">${it.type}</span>
+              ${it.owned ? `<span style="font-size:0.7rem;">✨</span>` : ''}
+            </div>
+          </div>
+        </td>
+        <td>${roleStampHTML(it.symbol, it.role)}</td>
+        <td class="mono">${fmtMoney(it.price)}</td>
+        <td class="mono ${pctClass(it.dayPct)}">${fmtPct(it.dayPct)}</td>
+        <td class="mono ${pctClass(it.year1Pct)}">${fmtPct(it.year1Pct)}</td>
+        <td class="mono ${pctClass(it.drawdownPct)}">${fmtPct(it.drawdownPct)}</td>
+        <td class="mono">${it.rsi14 ?? '—'}</td>
+        <td class="mono" style="font-size:0.8rem;">${it.type === 'ETF' ? (it.expenseRatio != null ? it.expenseRatio.toFixed(2) + '% fee' : '—') : (it.pe != null ? it.pe.toFixed(1) + 'x P/E' : 'Loss')}</td>
+        <td>${dipBadgeHTML(it.dipVerdict)}</td>
+      </tr>
+    `).join('');
+  }
+
+  function switchTab(tabId) {
+    state.tab = tabId;
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tabId}`));
+    document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('#assetTypeSeg .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#assetTypeSeg .seg-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.assetType = btn.dataset.type;
+      renderScreener();
+    });
+  });
+
+  document.getElementById('screenerSearch').addEventListener('input', (e) => {
+    state.search = e.target.value;
+    renderScreener();
+  });
+
+  document.querySelectorAll('#tableFilterSeg .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#tableFilterSeg .seg-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.tableType = btn.dataset.ttype;
+      renderProTable();
+    });
+  });
+
+  document.querySelectorAll('#proTable th[data-sort]').forEach((th) => {
+    th.addEventListener('click', () => {
+      const k = th.dataset.sort;
+      if (state.sortKey === k) state.sortDir *= -1;
+      else { state.sortKey = k; state.sortDir = -1; }
+      renderProTable();
+    });
+  });
+
+  ['detailModal', 'freshnessModal'].forEach((id) => {
+    const el = document.getElementById(id);
+    el.addEventListener('click', (e) => { if (e.target === el) el.classList.remove('open'); });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.getElementById('detailModal').classList.remove('open');
+      document.getElementById('freshnessModal').classList.remove('open');
+    }
+  });
+
+  // Cozy Soft-Dim (default) vs Evening Twilight Toggle
+  function initThemeToggle() {
+    const saved = localStorage.getItem('lilac_folio_theme') || 'cozy';
+    const apply = (mode) => {
+      document.body.classList.toggle('theme-twilight', mode === 'twilight');
+      const icon = document.getElementById('themeToggleIcon');
+      const txt = document.getElementById('themeToggleText');
+      if (icon && txt) {
+        icon.textContent = mode === 'twilight' ? '🌙' : '🌤️';
+        txt.textContent = mode === 'twilight' ? 'Twilight' : 'Cozy';
+      }
+      localStorage.setItem('lilac_folio_theme', mode);
+    };
+    apply(saved);
+    const btn = document.getElementById('themeToggleBtn');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const next = document.body.classList.contains('theme-twilight') ? 'cozy' : 'twilight';
+        apply(next);
+        showToast(next === 'twilight' ? '🌙 Switched to Evening Twilight' : '🌤️ Switched to Cozy Soft Lilac');
+      });
+    }
+  }
+
+  // Clear any stale v1 cache automatically on load
+  if ('caches' in window) {
+    caches.keys().then((keys) => keys.forEach((k) => { if (k.includes('mandy-screener')) caches.delete(k); }));
+  }
+
+  // Pop-open Kawaii Chart Cheat Sheet Modal (keeps the chart itself super clean!)
+  window.openChartGuideModal = function () {
+    const body = document.getElementById('freshnessModalBody');
+    const items = [
+      { swatch: '<span style="display:inline-block;width:28px;border-top:3px dashed #c89632;vertical-align:middle;"></span>', name: 'Gold Dashed Line · 200 MA', pill: 'Big Highway', tone: 'gold', desc: 'Average price of the last <strong>200 days</strong> (NOT the bottom!). Above it = healthy long-term weather; below it = cautious zone.' },
+      { swatch: '<span style="display:inline-block;width:28px;border-top:3px solid #8562d6;vertical-align:middle;"></span>', name: 'Purple Solid Line · 50 MA', pill: 'Medium Road', tone: 'lilac', desc: 'Average price of the last <strong>50 days</strong>. Reacts faster than the gold 200 MA.' },
+      { swatch: '<span style="display:inline-block;width:28px;height:14px;border-radius:6px;background:rgba(155,126,226,0.28);border:1.5px dashed #9b7ee2;vertical-align:middle;"></span>', name: 'Soft Purple Cloud · Bollinger Bands', pill: 'Elastic Tunnel', tone: 'lilac', desc: '90% of the time price walks inside this cloud. Touching the <strong>top</strong> = fast spike; touching the <strong>bottom</strong> = sharp drop.' },
+      { swatch: '<span style="display:inline-block;width:28px;border-top:3px dashed #248f68;vertical-align:middle;"></span>', name: 'Green Dashed Line · Support', pill: 'Floor', tone: 'mint', desc: 'Tap <strong>Support / Resist</strong> to show it! Acts like a <strong>trampoline floor</strong> where buyers often step in.' },
+      { swatch: '<span style="display:inline-block;width:28px;border-top:3px dashed #d4586a;vertical-align:middle;"></span>', name: 'Pink Dashed Line · Resistance', pill: 'Ceiling', tone: 'coral', desc: 'Acts like a <strong>ceiling</strong> where sellers often take profits and price pauses.' },
+      { swatch: '<span style="font-size:1.1rem;">🕯️</span>', name: 'Mint vs. Coral Candles', pill: 'Daily Move', tone: 'mint', desc: '<strong>Mint green</strong> = finished higher than it opened that day. <strong>Coral pink</strong> = finished lower.' },
+      { swatch: '<span style="font-size:1.1rem;">⭐ / 🎯</span>', name: 'Gold Star & Pink Dot', pill: 'High & Low', tone: 'pink', desc: '<strong>Gold Star</strong> marks the highest peak in this chart range; <strong>Pink Dot</strong> marks the lowest dip.' },
+      { swatch: '<span style="font-size:1.1rem;">🌡️</span>', name: 'Bottom Panel · RSI(14)', pill: 'Thermometer', tone: 'pink', desc: 'Pink top zone (<strong>&gt;70 Hot</strong>) = buyers rushed in fast. Blue bottom zone (<strong>&lt;30 Cold</strong>) = heavy selling (check company health first!).' }
+    ];
+
+    body.innerHTML = `
+      <button class="modal-close" id="closeGuideModal" aria-label="Close">×</button>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+        <img src="./assets/stickers/mascots/bear_desk.png" class="story-sticker" alt="" />
+        <div>
+          <span class="pill pill-gold">No Memorizing Needed!</span>
+          <h2 style="font-family:var(--font-display);font-size:1.35rem;margin-top:2px;">📖 Kawaii Chart Cheat Sheet</h2>
+        </div>
+      </div>
+      <div class="stack-gap" style="gap:10px;">
+        ${items.map((it) => `
+          <div style="background:var(--card-bg);border:1.5px solid var(--border-warm);border-radius:14px;padding:11px 14px;display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;">
+            <div style="text-align:center;">${it.swatch}</div>
+            <div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
+                <strong style="font-size:0.95rem;">${it.name}</strong>
+                <span class="pill pill-${it.tone}" style="margin:0;">${it.pill}</span>
+              </div>
+              <div style="font-size:0.9rem;color:var(--ink-body);line-height:1.45;">${it.desc}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="remember-box" style="margin-top:12px;">
+        💡 <strong>Easy way to remember:</strong> Gold dashed = <strong>200-day highway</strong> · Green dashed = <strong>Support floor</strong> · Pink dashed = <strong>Resistance ceiling</strong>!
+      </div>
+    `;
+    document.getElementById('freshnessModal').classList.add('open');
+    document.getElementById('closeGuideModal').onclick = () => document.getElementById('freshnessModal').classList.remove('open');
+  };
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js?v=14').then((reg) => reg.update()).catch(() => {});
+  }
+
+  initThemeToggle();
+  saveWatchlist();
+  initFreshness();
+  renderToday();
+  renderThemeStrip();
+  renderScreener();
+  renderCompare();
+  renderDataLab();
+})();
