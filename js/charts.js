@@ -1,5 +1,5 @@
-// Lilac Folio — Interactive Kawaii TradingView / Robinhood Chart Engine (v15)
-// Features: Mobile-optimized tall canvas + Fullscreen Big View + Vertical (Portrait) & Horizontal (Landscape) toggle!
+// Lilac Folio — Interactive Kawaii TradingView / Robinhood Chart Engine (v19)
+// Features: Direct tap to zoom + Vertical & Horizontal Fullscreen + Zoom In / Zoom Out / Pan / Pinch-to-Zoom!
 // Supports: Smooth Line & Kawaii Candles, 1M / 3M / 6M / 1Y, 50/200 MA, Bollinger Cloud, Support/Resist, Volume, RSI(14), Scrubbing.
 
 window.KawaiiChart = (function () {
@@ -70,6 +70,7 @@ window.KawaiiChart = (function () {
     }
 
     let orientation = window.innerWidth > window.innerHeight ? 'horizontal' : 'vertical';
+    let fsCfg = { ...initialCfg };
 
     function renderFs() {
       const isHoriz = orientation === 'horizontal';
@@ -96,10 +97,11 @@ window.KawaiiChart = (function () {
       document.body.style.overflow = 'hidden';
 
       mount(fs.querySelector('#kfsChartMount'), quoteObj, {
-        ...initialCfg,
+        ...fsCfg,
         isFullscreen: true,
         forceOrientation: orientation,
-        isRotated90: needsRotate
+        isRotated90: needsRotate,
+        onCfgChange: (next) => { fsCfg = { ...next }; }
       });
 
       fs.querySelector('#kfsVertBtn').onclick = () => { orientation = 'vertical'; renderFs(); };
@@ -138,26 +140,42 @@ window.KawaiiChart = (function () {
       showMA200: opts.showMA200 !== undefined ? opts.showMA200 : true,
       showBB: opts.showBB !== undefined ? opts.showBB : true,
       showSR: opts.showSR !== undefined ? opts.showSR : false,
-      showRSI: opts.showRSI !== undefined ? opts.showRSI : true
+      showRSI: opts.showRSI !== undefined ? opts.showRSI : true,
+      zoomBars: opts.zoomBars || null,
+      viewEnd: opts.viewEnd != null ? opts.viewEnd : null
     };
 
+    const MIN_BARS = 10;
     const rangeDays = { '1M': 22, '3M': 65, '6M': 128, '1Y': nAll };
     const uid = 'kc_' + Math.random().toString(36).slice(2, 8);
 
+    function syncCfg() {
+      if (typeof opts.onCfgChange === 'function') opts.onCfgChange({ ...cfg });
+    }
+
     function render() {
-      const count = Math.min(nAll, rangeDays[cfg.range] || 128);
-      const start = nAll - count;
-      const d = full.d.slice(start);
-      const o = full.o.slice(start);
-      const h = full.h.slice(start);
-      const l = full.l.slice(start);
-      const c = full.c.slice(start);
-      const v = full.v.slice(start);
-      const ma50 = sma50All.slice(start);
-      const ma200 = sma200All.slice(start);
-      const bbU = bbAll.upper.slice(start);
-      const bbL = bbAll.lower.slice(start);
-      const rsi = rsiAll.slice(start);
+      syncCfg();
+      const baseCount = Math.min(nAll, rangeDays[cfg.range] || 128);
+      const count = cfg.zoomBars ? Math.max(MIN_BARS, Math.min(nAll, Math.round(cfg.zoomBars))) : baseCount;
+      const end = cfg.viewEnd != null ? Math.max(count, Math.min(nAll, Math.round(cfg.viewEnd))) : nAll;
+      const start = Math.max(0, end - count);
+      const isZoomed = (cfg.zoomBars != null && count !== baseCount) || end < nAll;
+      const zoomFactor = baseCount / count;
+      const zoomLabel = zoomFactor >= 1.08 ? `${zoomFactor.toFixed(1)}x` : zoomFactor <= 0.92 ? `${count}d` : '1x';
+      const canPanLeft = start > 0;
+      const canPanRight = end < nAll;
+
+      const d = full.d.slice(start, end);
+      const o = full.o.slice(start, end);
+      const h = full.h.slice(start, end);
+      const l = full.l.slice(start, end);
+      const c = full.c.slice(start, end);
+      const v = full.v.slice(start, end);
+      const ma50 = sma50All.slice(start, end);
+      const ma200 = sma200All.slice(start, end);
+      const bbU = bbAll.upper.slice(start, end);
+      const bbL = bbAll.lower.slice(start, end);
+      const rsi = rsiAll.slice(start, end);
 
       const firstClose = c[0];
       const lastClose = c[c.length - 1];
@@ -256,7 +274,7 @@ window.KawaiiChart = (function () {
           <polyline fill="none" stroke="${strokeCol}" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
         `;
       } else {
-        const cw = Math.max(2.8, Math.min(12, (plotW / c.length) * 0.68));
+        const cw = Math.max(2.8, Math.min(22, (plotW / c.length) * 0.68));
         for (let i = 0; i < c.length; i++) {
           const x = xAt(i);
           const up = c[i] >= o[i];
@@ -284,7 +302,7 @@ window.KawaiiChart = (function () {
 
       const volTop = H_PRICE + 4;
       const volMax = Math.max(1, ...v);
-      const vw = Math.max(2.2, Math.min(9, (plotW / c.length) * 0.62));
+      const vw = Math.max(2.2, Math.min(18, (plotW / c.length) * 0.62));
       let volSvg = `<line x1="${PAD_L}" y1="${volTop}" x2="${W - PAD_R}" y2="${volTop}" stroke="rgba(120,92,66,0.14)" />`;
       volSvg += `<text x="${W - PAD_R + 5}" y="${volTop + 14}" font-size="10.5" font-weight="800" fill="var(--ink-muted)">VOL</text>`;
       for (let i = 0; i < v.length; i++) {
@@ -374,7 +392,15 @@ window.KawaiiChart = (function () {
             <button class="kov-pill ${cfg.showBB ? 'active-lilac' : ''}" data-ov="showBB"><img class="kov-ico" src="./assets/stickers/indicators/bollinger_bands.png" alt="" />Bollinger</button>
             <button class="kov-pill ${cfg.showSR ? 'active-mint' : ''}" data-ov="showSR"><img class="kov-ico" src="./assets/stickers/indicators/quality_dip.png" alt="" />Floor/Ceil</button>
             <button class="kov-pill ${cfg.showRSI ? 'active-pink' : ''}" data-ov="showRSI"><img class="kov-ico" src="./assets/stickers/indicators/rsi_gauge.png" alt="" />RSI</button>
-            <button class="kov-pill active-gold" data-guide="1" style="margin-left:auto;"><img class="kov-ico" src="./assets/stickers/mascots/bear_desk.png" alt="" />📖 Guide</button>
+            <div class="kchart-zoom-bar" role="group" aria-label="Zoom and pan chart">
+              <button class="kzoom-btn" data-pan="-1" title="Earlier days" ${!canPanLeft ? 'disabled' : ''}>◀</button>
+              <button class="kzoom-btn" data-zoom="out" title="Zoom Out" ${count >= nAll ? 'disabled' : ''}>🔍−</button>
+              <button class="kzoom-lvl ${isZoomed ? 'zoomed' : ''}" data-zoom="reset" title="Tap to reset zoom">${zoomLabel}</button>
+              <button class="kzoom-btn kzoom-in" data-zoom="in" title="Zoom In closer" ${count <= MIN_BARS ? 'disabled' : ''}>🔍+</button>
+              <button class="kzoom-btn" data-pan="1" title="Later days" ${!canPanRight ? 'disabled' : ''}>▶</button>
+              ${isZoomed ? `<button class="kzoom-btn" data-zoom="reset" title="Reset view">↺</button>` : ''}
+            </div>
+            <button class="kov-pill active-gold" data-guide="1"><img class="kov-ico" src="./assets/stickers/mascots/bear_desk.png" alt="" />📖 Guide</button>
           </div>
 
           <div class="kchart-svg-wrap" style="position:relative;">
@@ -396,14 +422,65 @@ window.KawaiiChart = (function () {
               <rect id="${uid}_hit" x="${PAD_L}" y="${PAD_T}" width="${plotW}" height="${TOTAL_H - PAD_T - PAD_B}" fill="transparent" style="cursor:crosshair;" />
             </svg>
           </div>
-          <div class="kchart-hint">${!opts.isFullscreen ? '👆 Slide finger to inspect · Tap <strong>⤢ Big View</strong> for Vertical / Horizontal fullscreen!' : '👆 Slide finger across chart to inspect any day!'}</div>
+          <div class="kchart-hint">${!opts.isFullscreen ? '👆 Tap chart for Big View · Tap <strong>🔍+</strong> to zoom in closer!' : '👆 Slide 1 finger to inspect · Pinch or tap <strong>🔍+ / ◀ ▶</strong> to Zoom & Pan!'}</div>
         </div>
       `;
 
+      function applyZoom(factor) {
+        const nextCount = Math.max(MIN_BARS, Math.min(nAll, Math.round(count * factor)));
+        if (nextCount === count) return;
+        let nextEnd;
+        if (end >= nAll - 1) {
+          nextEnd = nAll;
+        } else {
+          const center = start + count / 2;
+          nextEnd = Math.max(nextCount, Math.min(nAll, Math.round(center + nextCount / 2)));
+        }
+        if (factor > 1 && count < baseCount && nextCount >= baseCount) {
+          cfg.zoomBars = null;
+          cfg.viewEnd = nextEnd >= nAll - 1 ? null : Math.max(baseCount, nextEnd);
+        } else {
+          cfg.zoomBars = nextCount;
+          cfg.viewEnd = nextEnd >= nAll ? null : nextEnd;
+        }
+        render();
+      }
+
+      function applyPan(dir) {
+        const step = Math.max(3, Math.round(count * 0.35));
+        const nextEnd = Math.max(count, Math.min(nAll, end + dir * step));
+        if (nextEnd === end) return;
+        cfg.zoomBars = count;
+        cfg.viewEnd = nextEnd >= nAll ? null : nextEnd;
+        render();
+      }
+
       const root = container.querySelector(`#${uid}`);
       root.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { cfg.mode = b.dataset.mode; render(); }; });
-      root.querySelectorAll('[data-range]').forEach((b) => { b.onclick = () => { cfg.range = b.dataset.range; render(); }; });
+      root.querySelectorAll('[data-range]').forEach((b) => {
+        b.onclick = () => {
+          cfg.range = b.dataset.range;
+          cfg.zoomBars = null;
+          cfg.viewEnd = null;
+          render();
+        };
+      });
       root.querySelectorAll('[data-ov]').forEach((b) => { b.onclick = () => { cfg[b.dataset.ov] = !cfg[b.dataset.ov]; render(); }; });
+      root.querySelectorAll('[data-zoom]').forEach((b) => {
+        b.onclick = (e) => {
+          e.stopPropagation();
+          const act = b.dataset.zoom;
+          if (act === 'in') applyZoom(0.6);
+          else if (act === 'out') applyZoom(1.65);
+          else { cfg.zoomBars = null; cfg.viewEnd = null; render(); }
+        };
+      });
+      root.querySelectorAll('[data-pan]').forEach((b) => {
+        b.onclick = (e) => {
+          e.stopPropagation();
+          applyPan(Number(b.dataset.pan));
+        };
+      });
       const guideBtn = root.querySelector('[data-guide]');
       if (guideBtn) guideBtn.onclick = () => { if (window.openChartGuideModal) window.openChartGuideModal(); };
       root.querySelectorAll('[data-expand]').forEach((el) => {
@@ -447,28 +524,58 @@ window.KawaiiChart = (function () {
         `;
       }
 
-      // Distinguish quick tap (opens Fullscreen Big View!) vs drag/slide (scrubs crosshair!)
+      // Distinguish quick tap (opens Fullscreen Big View!), 1-finger slide (scrubs crosshair), and 2-finger pinch (Zoom In/Out!)
       let touchStartX = 0, touchStartY = 0, touchMoved = false;
+      let pinchStartDist = 0, pinchStartCount = count, pinchStartEnd = end;
       hit.addEventListener('touchstart', (e) => {
-        if (e.touches && e.touches[0]) {
+        if (e.touches && e.touches.length === 2) {
+          touchMoved = true;
+          const t0 = e.touches[0], t1 = e.touches[1];
+          pinchStartDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+          pinchStartCount = count;
+          pinchStartEnd = end;
+        } else if (e.touches && e.touches.length === 1) {
           touchStartX = e.touches[0].clientX;
           touchStartY = e.touches[0].clientY;
           touchMoved = false;
+          pinchStartDist = 0;
         }
       }, { passive: true });
       hit.addEventListener('touchmove', (e) => {
-        if (e.touches && e.touches[0]) {
+        if (e.touches && e.touches.length === 2 && pinchStartDist > 10) {
+          e.preventDefault();
+          touchMoved = true;
+          const t0 = e.touches[0], t1 = e.touches[1];
+          const curDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+          const ratio = pinchStartDist / Math.max(10, curDist);
+          const nextCount = Math.max(MIN_BARS, Math.min(nAll, Math.round(pinchStartCount * ratio)));
+          if (Math.abs(nextCount - count) >= Math.max(2, Math.round(count * 0.1))) {
+            cfg.zoomBars = nextCount;
+            cfg.viewEnd = pinchStartEnd >= nAll ? null : Math.max(nextCount, Math.min(nAll, pinchStartEnd));
+            render();
+          }
+          return;
+        }
+        if (e.touches && e.touches.length === 1) {
           const dx = Math.abs(e.touches[0].clientX - touchStartX);
           const dy = Math.abs(e.touches[0].clientY - touchStartY);
           if (dx > 10 || dy > 10) touchMoved = true;
           scrub(e.touches[0].clientX, e.touches[0].clientY);
         }
-      }, { passive: true });
-      hit.addEventListener('touchend', () => {
-        if (!touchMoved && !opts.isFullscreen) {
+      }, { passive: false });
+      hit.addEventListener('touchend', (e) => {
+        if (e.touches.length < 2) pinchStartDist = 0;
+        if (!touchMoved && !opts.isFullscreen && e.touches.length === 0) {
           openFullscreenChart(quoteObj, { ...cfg });
         }
       });
+      if (opts.isFullscreen) {
+        hit.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          if (e.deltaY < 0) applyZoom(0.75);
+          else if (e.deltaY > 0) applyZoom(1.35);
+        }, { passive: false });
+      }
       hit.addEventListener('click', () => {
         if (!opts.isFullscreen) {
           openFullscreenChart(quoteObj, { ...cfg });

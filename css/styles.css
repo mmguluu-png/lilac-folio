@@ -1128,6 +1128,58 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
 .kov-pill.active-pink  { background: var(--sakura-pill-bg); border-color: #e6a8bf; color: var(--sakura-pill-ink); }
 .kov-pill[class*="active-"] .dot { opacity: 1; }
 
+/* Zoom In / Zoom Out / Pan Pill Group */
+.kchart-zoom-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  background: var(--card-bg);
+  border: 1.5px solid var(--lilac-border);
+  border-radius: 999px;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+.kzoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--ink);
+  background: transparent;
+  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+.kzoom-btn:hover:not(:disabled) {
+  background: var(--lilac-box);
+  color: var(--lilac-deep);
+}
+.kzoom-btn.kzoom-in:not(:disabled) {
+  background: var(--lilac);
+  color: #ffffff;
+}
+.kzoom-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.kzoom-lvl {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+  padding: 2px 6px;
+  border-radius: 999px;
+  min-width: 30px;
+  text-align: center;
+}
+.kzoom-lvl.zoomed {
+  background: var(--lilac-box);
+  color: var(--lilac-deep);
+}
+
 .kchart-svg-wrap {
   background: var(--card-bg);
   border: 1.5px solid var(--border-warm);
@@ -1337,11 +1389,31 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
   flex-shrink: 0;
 }
 
+.kfs-stage .kchart-svg {
+  touch-action: none;
+}
+
 .kfs-stage.kfs-rotated .kov-pill {
   padding: 2px 8px;
   font-size: 0.72rem;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.kfs-stage.kfs-rotated .kchart-zoom-bar {
+  padding: 1px 3px;
+  gap: 2px;
+}
+
+.kfs-stage.kfs-rotated .kzoom-btn {
+  padding: 2px 6px;
+  font-size: 0.7rem;
+}
+
+.kfs-stage.kfs-rotated .kzoom-lvl {
+  font-size: 0.68rem;
+  padding: 1px 5px;
+  min-width: 26px;
 }
 
 .kfs-stage.kfs-rotated .kchart-svg-wrap {

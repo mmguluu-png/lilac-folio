@@ -1,5 +1,5 @@
 // Lilac Folio Service Worker v12 — Network-First
-const CACHE_NAME = 'lilac-folio-v18';
+const CACHE_NAME = 'lilac-folio-v19';
 
 self.addEventListener('install', () => { self.skipWaiting(); });
 
