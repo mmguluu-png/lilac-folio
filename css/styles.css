@@ -1634,6 +1634,22 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
   color: var(--ink-muted);
 }
 
+.news-time-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--gold-pill-bg);
+  color: var(--gold-pill-ink);
+  border: 1px solid var(--gold-line);
+  max-width: 100%;
+  white-space: nowrap;
+}
+
 .weather-tap-card {
   cursor: pointer;
   transition: transform 0.16s ease, border-color 0.16s ease;
@@ -1657,8 +1673,9 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
   .brand-avatar { width: 34px; height: 34px; border-radius: 10px; }
   .brand-title { font-size: 1rem; }
   .brand-sub { display: none; }
-  .freshness-btn { padding: 5px 9px; font-size: 0.72rem; }
-  #freshnessLabel { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .freshness-btn { padding: 5px 8px; font-size: 0.72rem; }
+  #themeToggleText { display: none; }
+  #freshnessLabel { max-width: none; white-space: nowrap; font-family: var(--font-mono); font-size: 0.72rem; }
   .banner-copy { padding: 14px 16px; }
   .banner-copy h1 { font-size: 1.32rem; }
   .banner-art { min-height: 135px; max-height: 165px; }

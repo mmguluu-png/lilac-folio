@@ -1,10 +1,16 @@
-name: Daily Market Data Refresh (7 AM & 2 PM PT)
+name: Daily Market Data Refresh (Auto Morning + Afternoon PT)
 
 on:
   schedule:
-    # 7:00 AM PT (15:00 UTC) and 2:00 PM PT (22:00 UTC) on US market weekdays
-    - cron: '0 15 * * 1-5'
-    - cron: '0 22 * * 1-5'
+    # Off-peak minutes avoid GitHub Actions :00 UTC traffic jams & include backups!
+    # 7:12 AM PT & 7:42 AM PT (morning open)
+    - cron: '12 15 * * 1-5'
+    - cron: '42 15 * * 1-5'
+    # 10:15 AM PT (mid-day live check)
+    - cron: '15 18 * * 1-5'
+    # 2:12 PM PT & 2:42 PM PT (after market close)
+    - cron: '12 22 * * 1-5'
+    - cron: '42 22 * * 1-5'
   workflow_dispatch:
 
 permissions:
@@ -17,16 +23,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Refresh Yahoo Finance live OHLCV, technicals, RSS & Gemini AI plain-English pulse
+      - name: Refresh Yahoo Finance live OHLCV, technicals, RSS & Daily Stories
         shell: pwsh
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: ./scripts/refresh_data.ps1
 
-      - name: Commit updated live market snapshot
+      - name: Commit and push updated live market snapshot
         run: |
-          git config user.name "Mandy Screener Bot"
-          git config user.email "bot@mandy-screener.local"
+          git config user.name "Lilac Folio Bot"
+          git config user.email "bot@lilac-folio.local"
           git add data/live_market.json data/live_market.js
-          git diff --staged --quiet || git commit -m "chore: daily live market refresh $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git diff --staged --quiet || git commit -m "chore: live market refresh $(date -u +'%Y-%m-%d %H:%M UTC')"
           git push

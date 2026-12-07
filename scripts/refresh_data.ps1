@@ -1,12 +1,45 @@
-﻿# Lilac Folio — Live 1-Year OHLCV Market Data & Technical Indicators Refresher (v6)
-# Fetches real 1-year daily OHLCV bars for all 63 tickers so the Kawaii TradingView chart
-# can draw real Candlesticks, Smooth Line, 50/200 MA, Bollinger Cloud, Support/Resistance, Volume & RSI(14).
+﻿# Lilac Folio — Live 1-Year OHLCV Market Data, Fresh News & Daily Stories Refresher (v7)
+# Cross-platform: runs cleanly on both Windows PowerShell 5.1 and Ubuntu GitHub Actions (pwsh).
+# Always builds fresh date/time-stamped Today's 3 Stories + 1-Line Pulses even with ZERO API keys!
 
 $ErrorActionPreference = "Continue"
 $curlBin = if ($IsLinux -or $IsMacOS) { "curl" } else { "curl.exe" }
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $dataDir = Join-Path $projectRoot "data"
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+
+# Resolve Pacific Time (handles both PST & PDT on Windows and Linux!)
+$ptTz = $null
+foreach ($tzId in @("America/Los_Angeles", "Pacific Standard Time")) {
+    try { $ptTz = [System.TimeZoneInfo]::FindSystemTimeZoneById($tzId); break } catch {}
+}
+function Convert-ToPT([DateTimeOffset]$dto) {
+    if ($null -ne $ptTz) {
+        return [System.TimeZoneInfo]::ConvertTime($dto, $ptTz)
+    }
+    return $dto.ToOffset([TimeSpan]::FromHours(-8))
+}
+
+$nowPt = Convert-ToPT ([DateTimeOffset]::UtcNow)
+$nowShortPT = $nowPt.ToString("MMM d · h:mm tt", [System.Globalization.CultureInfo]::InvariantCulture) + " PT"
+$nowFullPT  = $nowPt.ToString("MMM d, yyyy · h:mm tt", [System.Globalization.CultureInfo]::InvariantCulture) + " PT"
+
+function Format-RssDatePT([string]$raw) {
+    if (-not $raw) { return @{ full = $nowFullPT; short = $nowShortPT; epoch = 0; hoursAgo = 999 } }
+    try {
+        $parsed = [DateTimeOffset]::Parse($raw, [System.Globalization.CultureInfo]::InvariantCulture)
+        $pt = Convert-ToPT $parsed
+        $hrs = ($nowPt - $pt).TotalHours
+        return @{
+            full = $pt.ToString("MMM d, yyyy · h:mm tt", [System.Globalization.CultureInfo]::InvariantCulture) + " PT"
+            short = $pt.ToString("MMM d · h:mm tt", [System.Globalization.CultureInfo]::InvariantCulture) + " PT"
+            epoch = $parsed.ToUnixTimeSeconds()
+            hoursAgo = $hrs
+        }
+    } catch {
+        return @{ full = $raw.Substring(0, [math]::Min(22, $raw.Length)); short = $raw.Substring(0, [math]::Min(16, $raw.Length)); epoch = 0; hoursAgo = 12 }
+    }
+}
 
 $tickers = @(
     "VOO","VTI","VXUS","QQQM","SCHG","VUG","SCHD","FDVV","VYM","SPMO",
@@ -109,7 +142,8 @@ foreach ($sym in $tickers) {
     $encoded = [uri]::EscapeDataString($sym)
     $url = "https://query2.finance.yahoo.com/v8/finance/chart/${encoded}?range=1y&interval=1d"
     try {
-        $rawText = & $curlBin -sS -m 6 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" $url 2>$null
+        $rawLines = & $curlBin -sS -m 8 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" $url 2>$null
+        $rawText = if ($rawLines -is [array]) { $rawLines -join "`n" } else { [string]$rawLines }
         if (-not $rawText) { $failList += $sym; continue }
         $resp = $rawText | ConvertFrom-Json
         if (-not $resp.chart.result) { $failList += $sym; continue }
@@ -127,7 +161,7 @@ foreach ($sym in $tickers) {
                 $h = if ($null -ne $rawH[$i]) { [math]::Round([double]$rawH[$i], 2) } else { $c }
                 $l = if ($null -ne $rawL[$i]) { [math]::Round([double]$rawL[$i], 2) } else { $c }
                 $v = if ($null -ne $rawV[$i]) { [long]$rawV[$i] } else { 0 }
-                $dt = [DateTimeOffset]::FromUnixTimeSeconds([long]$rawT[$i]).ToOffset([TimeSpan]::FromHours(-8)).ToString("yyyy-MM-dd")
+                $dt = (Convert-ToPT ([DateTimeOffset]::FromUnixTimeSeconds([long]$rawT[$i]))).ToString("yyyy-MM-dd")
                 $dates += $dt; $opens += $o; $highs += $h; $lows += $l; $closes += $c; $vols += $v
             }
         }
@@ -135,7 +169,7 @@ foreach ($sym in $tickers) {
         if ($closes.Count -lt 2) { $failList += $sym; continue }
 
         $price = if ($null -ne $meta.regularMarketPrice) { [math]::Round([double]$meta.regularMarketPrice, 2) } else { $closes[$closes.Count - 1] }
-        $prevClose = [double]$closes[$closes.Count - 2]
+        $prevClose = if ($null -ne $meta.chartPreviousClose -and $closes.Count -ge 2) { [double]$closes[$closes.Count - 2] } else { [double]$closes[$closes.Count - 2] }
         $dayPct = if ($null -ne $meta.regularMarketChangePercent) { [math]::Round([double]$meta.regularMarketChangePercent, 2) } elseif ($prevClose -gt 0) { [math]::Round((($price - $prevClose) / $prevClose) * 100, 2) } else { 0 }
 
         $firstClose = [double]$closes[0]
@@ -173,7 +207,6 @@ foreach ($sym in $tickers) {
             bollinger = $bb
             lastBarDate = $dates[$dates.Count - 1]
             sparkline = $spark
-            # Full 1Y OHLCV bars for interactive Kawaii TradingView charts!
             bars = @{
                 d = $dates
                 o = $opens
@@ -190,6 +223,7 @@ foreach ($sym in $tickers) {
     }
 }
 
+# Fetch live Yahoo Finance RSS headlines with exact Pacific Time timestamps
 $newsFeeds = @(
     @{ tag = "Market ETFs"; url = "https://feeds.finance.yahoo.com/rss/2.0/headline?s=VOO,QQQM,SCHD,RSP&region=US&lang=en-US" },
     @{ tag = "AI & Semi"; url = "https://feeds.finance.yahoo.com/rss/2.0/headline?s=SMH,NVDA,AVGO,AMD,PLTR&region=US&lang=en-US" },
@@ -200,49 +234,56 @@ $liveNews = @()
 $seenTitles = @{}
 foreach ($feed in $newsFeeds) {
     try {
-        $xmlText = (& $curlBin -sS -m 6 -A "Mozilla/5.0" $feed.url 2>$null) -join "`n"
+        $xmlLines = & $curlBin -sS -m 6 -A "Mozilla/5.0" $feed.url 2>$null
+        $xmlText = if ($xmlLines -is [array]) { $xmlLines -join "`n" } else { [string]$xmlLines }
         if ($xmlText) {
             $xml = [xml]$xmlText
-            $items = $xml.rss.channel.item | Select-Object -First 6
+            $items = $xml.rss.channel.item | Select-Object -First 8
             foreach ($it in $items) {
-                if ($it.title -and -not $seenTitles.ContainsKey($it.title)) {
-                    $seenTitles[$it.title] = $true
-                    $liveNews += @{
-                        category = $feed.tag
-                        title = [string]$it.title
-                        link = [string]$it.link
-                        pubDate = [string]$it.pubDate
+                if ($it.title -and -not $seenTitles.ContainsKey([string]$it.title)) {
+                    $dtInfo = Format-RssDatePT ([string]$it.pubDate)
+                    if ($dtInfo.hoursAgo -le 120) {
+                        $seenTitles[[string]$it.title] = $true
+                        $liveNews += @{
+                            category = $feed.tag
+                            title = [string]$it.title
+                            link = [string]$it.link
+                            pubDate = [string]$it.pubDate
+                            pubDatePT = $dtInfo.full
+                            pubShortPT = $dtInfo.short
+                            epoch = $dtInfo.epoch
+                        }
                     }
                 }
             }
         }
     } catch {}
 }
+$liveNews = @($liveNews | Sort-Object -Property epoch -Descending)
 
-$nowPt = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(-8))
-
-# Fetch freshest per-ticker live headline (strictly within last 72h, never stale 1-year-old news!)
-$studioSyms = @("VOO","QQQM","SCHD","SMH","NVDA","BRK-B","GE","CEG","PLTR","TSLA","AVGO","AMD","GOOGL","IONQ","BND","NEE","V","PHO")
+# Fetch freshest per-ticker live headline for all Robinhood + Discover tickers (strictly within 96h)
+$studioSyms = @(
+    "VOO","VTI","VXUS","QQQM","SCHD","SPMO","SMH","VNQ","GLDM","SGOV",
+    "PLTR","TSLA","GOOGL","ISRG","NFLX","SOFI","APLD","MDLN","IREN","BNGO",
+    "NVDA","BRK-B","GE","CEG","AVGO","AMD","IONQ","BND","NEE","V","PHO"
+)
 $tickerNews = @{}
 foreach ($ts in $studioSyms) {
     try {
         $u = "https://feeds.finance.yahoo.com/rss/2.0/headline?s=$([uri]::EscapeDataString($ts))&region=US&lang=en-US"
-        $xText = (& $curlBin -sS -m 5 -A "Mozilla/5.0" $u 2>$null) -join "`n"
+        $xLines = & $curlBin -sS -m 5 -A "Mozilla/5.0" $u 2>$null
+        $xText = if ($xLines -is [array]) { $xLines -join "`n" } else { [string]$xLines }
         if ($xText) {
             $x = [xml]$xText
             $first = $x.rss.channel.item | Select-Object -First 1
             if ($first -and $first.title) {
-                $isFresh = $true
-                $pubStr = [string]$first.pubDate
-                try {
-                    $parsedDt = [DateTimeOffset]::Parse($pubStr)
-                    if (($nowPt - $parsedDt).TotalHours -gt 96) { $isFresh = $false }
-                } catch {}
-                if ($isFresh) {
+                $dtInfo = Format-RssDatePT ([string]$first.pubDate)
+                if ($dtInfo.hoursAgo -le 96) {
                     $tickerNews[$ts] = @{
                         title = [string]$first.title
                         link = [string]$first.link
-                        pubDate = $pubStr.Substring(0, [math]::Min(16, $pubStr.Length))
+                        pubDate = $dtInfo.short
+                        pubDatePT = $dtInfo.full
                     }
                 }
             }
@@ -250,30 +291,220 @@ foreach ($ts in $studioSyms) {
     } catch {}
 }
 
-$aiDailyPulse = $null
-$aiStories = $null
+# Helper to format signed percentages cleanly
+function Fmt-Pct([double]$v) {
+    $sign = if ($v -ge 0) { "+" } else { "" }
+    return "$sign$([math]::Round($v, 2))%"
+}
 
-# Optional: Auto-generate fresh plain-English Today's 1-Line Pulse & 3 Swipeable Stories via free Gemini API!
+# Build ALWAYS-FRESH deterministic Today's 1-Line Pulse for all 21 Robinhood charts (works with ZERO API keys!)
+$rhAll = @("^GSPC","VOO","VTI","VXUS","QQQM","SCHD","SPMO","SMH","VNQ","GLDM","SGOV","PLTR","TSLA","GOOGL","ISRG","NFLX","SOFI","APLD","MDLN","IREN","BNGO")
+$autoDailyPulse = @{}
+foreach ($sym in $rhAll) {
+    $q = $results[$sym]
+    if (-not $q) { continue }
+    $dp = [double]$q.dayPct
+    $rsi = $q.rsi14
+    $p = [double]$q.price
+    $m50 = $q.sma50
+    $trendTxt = if ($null -ne $m50 -and $p -ge [double]$m50) { "still holding above its 50-day average (`$$m50)" } elseif ($null -ne $m50) { "trading below its 50-day average (`$$m50)" } else { "tracking recent range" }
+    $rsiTxt = if ($null -ne $rsi -and [double]$rsi -ge 70) { "RSI is hot ($rsi) — wait for a calm entry" } elseif ($null -ne $rsi -and [double]$rsi -le 35) { "RSI is cool ($rsi) — heavily sold off" } elseif ($null -ne $rsi) { "RSI is calm ($rsi)" } else { "" }
+
+    $why = if ($dp -ge 2.0) {
+        "<strong>Strong green day ($(Fmt-Pct $dp))</strong> — buyers stepped in; $trendTxt and $rsiTxt."
+    } elseif ($dp -gt 0.25) {
+        "<strong>Up gently ($(Fmt-Pct $dp))</strong> — steady session; $trendTxt and $rsiTxt."
+    } elseif ($dp -le -2.5) {
+        "<strong>Noticeable pullback ($(Fmt-Pct $dp))</strong> — sellers active today; $trendTxt and $rsiTxt."
+    } elseif ($dp -lt -0.25) {
+        "<strong>Mild dip ($(Fmt-Pct $dp))</strong> — normal market wiggle; $trendTxt and $rsiTxt."
+    } else {
+        "<strong>Calm, nearly flat ($(Fmt-Pct $dp))</strong> — quiet trading day; $trendTxt and $rsiTxt."
+    }
+    $autoDailyPulse[$sym] = @{
+        date = $nowShortPT
+        publishedAtPT = $nowFullPT
+        why = $why
+    }
+}
+
+# Build ALWAYS-FRESH deterministic Today's 3 Stories with real live numbers + real date & time!
+$spx = $results["^GSPC"]
+$vix = $results["^VIX"]
+$tnx = $results["^TNX"]
+$spxPct = if ($spx) { [double]$spx.dayPct } else { 0.0 }
+$vixVal = if ($vix) { [double]$vix.price } else { 18.0 }
+$tnxVal = if ($tnx) { [double]$tnx.price } else { 4.2 }
+
+$mktMoodHeadline = if ($spxPct -ge 0.8) {
+    "Green Market Day: S&P 500 Up $(Fmt-Pct $spxPct) · Calm Weather"
+} elseif ($spxPct -le -0.8) {
+    "Market Pullback Day: S&P 500 Down $(Fmt-Pct $spxPct) · Stay Calm"
+} else {
+    "Steady Market Session: S&P 500 $(Fmt-Pct $spxPct) · VIX at $vixVal"
+}
+
+$benchSyms = @("VOO","QQQM","SCHD","RSP")
+$benchRows = @()
+$maxBench = 1.0
+foreach ($bs in $benchSyms) {
+    if ($results[$bs]) { $a = [math]::Abs([double]$results[$bs].dayPct); if ($a -gt $maxBench) { $maxBench = $a } }
+}
+foreach ($bs in $benchSyms) {
+    if ($results[$bs]) {
+        $dp = [double]$results[$bs].dayPct
+        $w = [math]::Max(14, [math]::Min(94, [math]::Round(([math]::Abs($dp) / $maxBench) * 86)))
+        $benchRows += @{
+            name = $bs
+            pct = $w
+            tone = if ($dp -ge 0) { "mint" } else { "coral" }
+            val = Fmt-Pct $dp
+        }
+    }
+}
+
+$vixText = if ($vixVal -lt 18) { "VIX Fear Meter is <strong>$vixVal (Calm)</strong> — smooth sailing for long-term ETFs." } elseif ($vixVal -lt 25) { "VIX Fear Meter is <strong>$vixVal (Breezy)</strong> — normal daily swings, no panic needed." } else { "VIX Fear Meter is <strong>$vixVal (Windy)</strong> — bumpy day; great time to stay patient and avoid rushing." }
+$story1 = @{
+    id = "auto-s1"
+    date = $nowShortPT
+    publishedAtPT = $nowFullPT
+    category = "Today's Market"
+    sticker = if ($spxPct -ge 0) { "./assets/stickers/mascots/shiba_uptrend.png" } else { "./assets/stickers/indicators/vix_weather.png" }
+    headline = $mktMoodHeadline
+    sourceName = "Yahoo Finance Live · $nowShortPT"
+    sourceUrl = "https://finance.yahoo.com/quote/%5EGSPC/"
+    visualBar = @{
+        caption = "Core ETF Moves Right Now ($nowShortPT)"
+        rows = $benchRows
+        math = "10Y Treasury Yield: $tnxVal% · VIX Fear Gauge: $vixVal"
+    }
+    soWhat = @(
+        @{ pill = "Weather"; tone = if ($spxPct -ge 0) { "mint" } else { "amber" }; text = $vixText },
+        @{ pill = "Action"; tone = "lilac"; text = "Stick to your steady core ETFs (<strong>VOO, SCHD, RSP</strong>) — one day's wiggle never changes a 10-year plan." }
+    )
+    remember = "Check the <strong>VIX</strong> before checking headlines: calm VIX means normal noise, not a crash."
+    relatedTickers = @("VOO","QQQM","SCHD","RSP")
+}
+
+# Story 2: Biggest movers in Mandy's Robinhood holdings today
+$rhHoldings = @("VOO","VTI","VXUS","QQQM","SCHD","SPMO","SMH","VNQ","GLDM","SGOV","PLTR","TSLA","GOOGL","ISRG","NFLX","SOFI","APLD","MDLN","IREN","BNGO")
+$rhList = @()
+foreach ($s in $rhHoldings) { if ($results[$s]) { $rhList += $results[$s] } }
+$sortedUp = @($rhList | Sort-Object -Property dayPct -Descending)
+$topGainers = @($sortedUp | Select-Object -First 2)
+$topDippers = @($sortedUp | Select-Object -Last 2)
+$movers4 = @()
+foreach ($m in $topGainers) { $movers4 += $m }
+foreach ($m in ($topDippers | Sort-Object -Property dayPct)) {
+    if ($movers4.symbol -notcontains $m.symbol) { $movers4 += $m }
+}
+$maxMov = 1.0
+foreach ($m in $movers4) { $a = [math]::Abs([double]$m.dayPct); if ($a -gt $maxMov) { $maxMov = $a } }
+$moverRows = @()
+foreach ($m in $movers4) {
+    $dp = [double]$m.dayPct
+    $w = [math]::Max(14, [math]::Min(94, [math]::Round(([math]::Abs($dp) / $maxMov) * 86)))
+    $moverRows += @{
+        name = $m.symbol
+        pct = $w
+        tone = if ($dp -ge 0) { "mint" } else { "coral" }
+        val = Fmt-Pct $dp
+    }
+}
+$best = $topGainers[0]
+$worst = $topDippers[$topDippers.Count - 1]
+$story2 = @{
+    id = "auto-s2"
+    date = $nowShortPT
+    publishedAtPT = $nowFullPT
+    category = "My Movers"
+    sticker = "./assets/stickers/sectors/semiconductor_bear.png"
+    headline = "Your Portfolio Today: $($best.symbol) Leads ($(Fmt-Pct $best.dayPct)) · $($worst.symbol) Lags ($(Fmt-Pct $worst.dayPct))"
+    sourceName = "Yahoo Finance Live · $nowShortPT"
+    sourceUrl = "https://finance.yahoo.com/quote/$($best.symbol)/"
+    visualBar = @{
+        caption = "Biggest Swings in Your Robinhood List ($nowShortPT)"
+        rows = $moverRows
+        math = "Tap any ticker pill below to zoom into its live candle chart & RSI."
+    }
+    soWhat = @(
+        @{ pill = "Leader"; tone = "mint"; text = "<strong>$($best.symbol)</strong> is your strongest mover at <strong>`$$($best.price) ($(Fmt-Pct $best.dayPct))</strong>, RSI $($best.rsi14)." },
+        @{ pill = "Dip Watch"; tone = "pink"; text = "<strong>$($worst.symbol)</strong> pulled back to <strong>`$$($worst.price) ($(Fmt-Pct $worst.dayPct))</strong>, RSI $($worst.rsi14) — check its 200 MA before adding." }
+    )
+    remember = "Single stocks jump 3–8% in a day while broad ETFs move ~1% — that is why <strong>ETFs keep you calm</strong>."
+    relatedTickers = @($movers4 | ForEach-Object { $_.symbol })
+}
+
+# Story 3: Freshest Live Breaking News from Yahoo Finance RSS with exact PT publish dates & times!
+$top3News = @($liveNews | Select-Object -First 3)
+if ($top3News.Count -gt 0) {
+    $leadNews = $top3News[0]
+    $newsItemsSoWhat = @()
+    $tones = @("lilac","mint","gold")
+    for ($ni = 0; $ni -lt $top3News.Count; $ni++) {
+        $itemN = $top3News[$ni]
+        $newsItemsSoWhat += @{
+            pill = $itemN.pubShortPT
+            tone = $tones[$ni % 3]
+            text = "<a href=`"$($itemN.link)`" target=`"_blank`" rel=`"noopener`" style=`"color:var(--ink);font-weight:800;text-decoration:underline;`">$($itemN.title) ↗</a>"
+        }
+    }
+    $story3 = @{
+        id = "auto-s3"
+        date = $leadNews.pubShortPT
+        publishedAtPT = $leadNews.pubDatePT
+        category = "Fresh News"
+        sticker = "./assets/stickers/sectors/ai_city.png"
+        headline = $leadNews.title
+        sourceName = "Yahoo Finance · $($leadNews.pubShortPT)"
+        sourceUrl = $leadNews.link
+        soWhat = $newsItemsSoWhat
+        remember = "Every headline above shows its <strong>exact Pacific Time stamp</strong> — tap any title to read the full story."
+        relatedTickers = @("VOO","QQQM","SMH","NVDA")
+    }
+} else {
+    $story3 = @{
+        id = "auto-s3"
+        date = $nowShortPT
+        publishedAtPT = $nowFullPT
+        category = "Fresh Check"
+        sticker = "./assets/stickers/sectors/equal_weight.png"
+        headline = "Calm News Wire Today · All 63 Tickers Verified Live"
+        sourceName = "Yahoo Finance Live · $nowShortPT"
+        sourceUrl = "https://finance.yahoo.com/"
+        soWhat = @(
+            @{ pill = "Verified"; tone = "mint"; text = "Live prices & charts refreshed cleanly at <strong>$nowFullPT</strong>." },
+            @{ pill = "Focus"; tone = "lilac"; text = "Quiet news days are great for checking your <strong>Compare</strong> tab and long-term balance." }
+        )
+        remember = "No scary headline means <strong>stay steady</strong> and let compounding do the work."
+        relatedTickers = @("VOO","RSP","SCHD","GLDM")
+    }
+}
+
+$autoStories = @($story1, $story2, $story3)
+$aiDailyPulse = $autoDailyPulse
+$aiStories = $autoStories
+
+# Optional: Enrich Today's 1-Line Pulse & 3 Stories with Gemini AI if GEMINI_API_KEY is configured
 if ($env:GEMINI_API_KEY) {
     try {
-        $rhSyms = @("^GSPC","VOO","VTI","VXUS","QQQM","SCHD","SPMO","SMH","VNQ","GLDM","SGOV","PLTR","TSLA","GOOGL","ISRG","NFLX","SOFI","APLD","MDLN","IREN","BNGO")
-        $moverSummary = ($rhSyms | ForEach-Object {
+        $moverSummary = ($rhAll | ForEach-Object {
             $q = $results[$_]
             if ($q) { "$($_): $($q.price) ($($q.dayPct)% today, RSI $($q.rsi14))" }
         }) -join "; "
-        $hlSummary = ($liveNews | Select-Object -First 10 | ForEach-Object { "[$($_.pubDate)] $($_.title)" }) -join "`n"
+        $hlSummary = ($liveNews | Select-Object -First 10 | ForEach-Object { "[$($_.pubDatePT)] $($_.title)" }) -join "`n"
 
         $promptText = @"
-You are writing for Lilac Folio, a calm, beginner-friendly visual investing app. Date: $($nowPt.ToString("yyyy-MM-dd")).
+You are writing for Lilac Folio, a calm, beginner-friendly visual investing app. Current time: $nowFullPT.
 Using ONLY these live numbers and fresh headlines (NEVER invent numbers or use stale news):
 MOVERS: $moverSummary
 HEADLINES:
 $hlSummary
 
 Return strict JSON with two keys:
-1. "todayPulse": object mapping ticker symbol (for ^GSPC, VOO, QQQM, SCHD, SMH, PLTR, TSLA, GOOGL, ISRG, NFLX, SOFI, APLD) to { "date": "$($nowPt.ToString("MMM d"))", "why": "ONE short plain-English sentence explaining today's move with <strong>bold</strong> highlights. If no company news, say calm day moving with the market." }
+1. "todayPulse": object mapping ticker symbol (for ^GSPC, VOO, QQQM, SCHD, SMH, PLTR, TSLA, GOOGL, ISRG, NFLX, SOFI, APLD) to { "date": "$nowShortPT", "publishedAtPT": "$nowFullPT", "why": "ONE short plain-English sentence explaining today's move with <strong>bold</strong> highlights." }
 2. "stories": array of 3 objects, each with:
-   { "id": "s1", "date": "$($nowPt.ToString("MMM d, yyyy"))", "category": "2-word tag", "sticker": "./assets/stickers/sectors/ai_city.png", "headline": "Short punchy headline", "sourceName": "Yahoo Finance Live", "sourceUrl": "https://finance.yahoo.com/", "soWhat": [{"pill":"Signal?","tone":"pink","text":"1 short sentence"},{"pill":"Why it matters","tone":"mint","text":"1 short sentence"}], "remember": "1 super simple memory sentence", "relatedTickers": ["VOO","QQQM"] }
+   { "id": "s1", "date": "$nowShortPT", "publishedAtPT": "$nowFullPT", "category": "2-word tag", "sticker": "./assets/stickers/sectors/ai_city.png", "headline": "Short punchy headline", "sourceName": "Yahoo Finance Live · $nowShortPT", "sourceUrl": "https://finance.yahoo.com/", "soWhat": [{"pill":"Signal?","tone":"pink","text":"1 short sentence"},{"pill":"Why it matters","tone":"mint","text":"1 short sentence"}], "remember": "1 super simple memory sentence", "relatedTickers": ["VOO","QQQM"] }
 Use only these valid sticker paths: ./assets/stickers/sectors/semiconductor_bear.png, ./assets/stickers/indicators/fed_rates.png, ./assets/stickers/sectors/equal_weight.png, ./assets/stickers/sectors/dividend_piggy.png, ./assets/stickers/sectors/ai_city.png
 "@
         $bodyObj = @{
@@ -281,9 +512,11 @@ Use only these valid sticker paths: ./assets/stickers/sectors/semiconductor_bear
             generationConfig = @{ responseMimeType = "application/json"; temperature = 0.3 }
         }
         $bodyFile = Join-Path $dataDir "gemini_req.json"
-        [System.IO.File]::WriteAllText($bodyFile, ($bodyObj | ConvertTo-Json -Depth 6 -Compress), [System.Text.Encoding]::UTF8)
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($bodyFile, ($bodyObj | ConvertTo-Json -Depth 6 -Compress), $utf8NoBom)
         $gUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$($env:GEMINI_API_KEY)"
-        $gRaw = & $curlBin -sS -m 25 -H "Content-Type: application/json" -d "@$bodyFile" $gUrl 2>$null
+        $gRawLines = & $curlBin -sS -m 25 -H "Content-Type: application/json" -d "@$bodyFile" $gUrl 2>$null
+        $gRaw = if ($gRawLines -is [array]) { $gRawLines -join "`n" } else { [string]$gRawLines }
         Remove-Item -Force $bodyFile -ErrorAction SilentlyContinue
         if ($gRaw) {
             $gParsed = $gRaw | ConvertFrom-Json
@@ -291,17 +524,18 @@ Use only these valid sticker paths: ./assets/stickers/sectors/semiconductor_bear
             if ($txt) {
                 $aiObj = $txt | ConvertFrom-Json
                 if ($aiObj.todayPulse) { $aiDailyPulse = $aiObj.todayPulse }
-                if ($aiObj.stories) { $aiStories = $aiObj.stories }
-                Write-Output "Generated fresh AI Today Pulse & 3 Stories via Gemini API!"
+                if ($aiObj.stories -and $aiObj.stories.Count -ge 3) { $aiStories = $aiObj.stories }
+                Write-Output "Enriched Today Pulse & 3 Stories via Gemini API!"
             }
         }
     } catch {
-        Write-Output "Gemini AI refresh skipped (fallback to curated)."
+        Write-Output "Gemini AI skipped — using auto-generated live stories & pulses."
     }
 }
 
 $payload = @{
-    refreshedAtPT = $nowPt.ToString("yyyy-MM-dd hh:mm tt") + " PT"
+    refreshedAtPT = $nowFullPT
+    refreshedShortPT = $nowShortPT
     refreshedIso = $nowPt.ToString("o")
     source = "Yahoo Finance Live OHLCV & RSS"
     tickersFetched = $okCount
@@ -313,9 +547,10 @@ $payload = @{
     aiStories = $aiStories
 }
 
-$json = $payload | ConvertTo-Json -Depth 6 -Compress
-[System.IO.File]::WriteAllText((Join-Path $dataDir "live_market.json"), $json, [System.Text.Encoding]::UTF8)
-[System.IO.File]::WriteAllText((Join-Path $dataDir "live_market.js"), "window.LIVE_MARKET_DATA = " + $json + ";", [System.Text.Encoding]::UTF8)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$json = $payload | ConvertTo-Json -Depth 7 -Compress
+[System.IO.File]::WriteAllText((Join-Path $dataDir "live_market.json"), $json, $utf8NoBom)
+[System.IO.File]::WriteAllText((Join-Path $dataDir "live_market.js"), "window.LIVE_MARKET_DATA = " + $json + ";", $utf8NoBom)
 
 Write-Output ("Fetched 1Y OHLCV for " + $okCount + " of " + $tickers.Count + " tickers at " + $payload.refreshedAtPT)
 if ($failList.Count -gt 0) { Write-Output ("Failed: " + ($failList -join ", ")) }

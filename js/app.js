@@ -1,52 +1,60 @@
-// Mandy's Master Screener — Interactive Application Engine (Plain-English Edition)
+// Mandy's Master Screener — Interactive Application Engine (Plain-English Edition · v21)
 (function () {
-  const LIVE = window.LIVE_MARKET_DATA || { refreshedAtPT: 'Not refreshed yet', quotes: {}, liveHeadlines: [] };
+  const RAW_LIVE_URL = 'https://raw.githubusercontent.com/mmguluu-png/lilac-folio/main/data/live_market.json';
   const RESEARCH = window.CURATED_RESEARCH;
-  const QUOTES = LIVE.quotes || {};
+  let LIVE = window.LIVE_MARKET_DATA || { refreshedAtPT: 'Not refreshed yet', quotes: {}, liveHeadlines: [] };
+  let QUOTES = {};
+  let ITEMS = [];
+  let ITEM_MAP = {};
 
-  // Merge real live Yahoo Finance bars/indicators with curated plain-English analysis
-  const ITEMS = RESEARCH.universe.map((item) => {
-    const q = QUOTES[item.symbol] || null;
-    const price = q ? q.price : null;
-    const sma50 = q ? q.sma50 : null;
-    const sma200 = q ? q.sma200 : null;
-    let maTrend = 'Data Pending';
-    let maTone = 'lilac';
-    if (price && sma50 && sma200) {
-      if (price > sma50 && sma50 > sma200) { maTrend = 'Healthy Uptrend (Price>50>200)'; maTone = 'mint'; }
-      else if (price < sma50 && price > sma200) { maTrend = 'Long-Term OK · Short Dip'; maTone = 'amber'; }
-      else if (price > sma50 && price < sma200) { maTrend = 'Bouncing / Rebuilding'; maTone = 'lilac'; }
-      else { maTrend = 'Weak Zone (Below 200 MA)'; maTone = 'coral'; }
-    } else if (price && sma50) {
-      maTrend = price >= sma50 ? 'Above 50-Day MA' : 'Below 50-Day MA';
-      maTone = price >= sma50 ? 'mint' : 'amber';
-    }
-    return {
-      ...item,
-      live: q,
-      price,
-      dayPct: q ? q.dayPct : null,
-      month1Pct: q ? q.month1Pct : null,
-      month3Pct: q ? q.month3Pct : null,
-      year1Pct: q ? q.year1Pct : null,
-      high52: q ? q.high52 : null,
-      low52: q ? q.low52 : null,
-      drawdownPct: q ? q.drawdownPct : null,
-      sma50,
-      sma200,
-      rsi14: q ? q.rsi14 : null,
-      macd: q ? q.macd : null,
-      bollinger: q ? q.bollinger : null,
-      volume: q ? q.volume : null,
-      avgVolume20: q ? q.avgVolume20 : null,
-      lastBarDate: q ? q.lastBarDate : null,
-      sparkline: q ? q.sparkline : [],
-      maTrend,
-      maTone
-    };
-  });
+  function rebuildData(liveObj) {
+    LIVE = liveObj || { refreshedAtPT: 'Not refreshed yet', quotes: {}, liveHeadlines: [] };
+    QUOTES = LIVE.quotes || {};
+    // Merge real live Yahoo Finance bars/indicators with curated plain-English analysis
+    ITEMS = RESEARCH.universe.map((item) => {
+      const q = QUOTES[item.symbol] || null;
+      const price = q ? q.price : null;
+      const sma50 = q ? q.sma50 : null;
+      const sma200 = q ? q.sma200 : null;
+      let maTrend = 'Data Pending';
+      let maTone = 'lilac';
+      if (price && sma50 && sma200) {
+        if (price > sma50 && sma50 > sma200) { maTrend = 'Healthy Uptrend (Price>50>200)'; maTone = 'mint'; }
+        else if (price < sma50 && price > sma200) { maTrend = 'Long-Term OK · Short Dip'; maTone = 'amber'; }
+        else if (price > sma50 && price < sma200) { maTrend = 'Bouncing / Rebuilding'; maTone = 'lilac'; }
+        else { maTrend = 'Weak Zone (Below 200 MA)'; maTone = 'coral'; }
+      } else if (price && sma50) {
+        maTrend = price >= sma50 ? 'Above 50-Day MA' : 'Below 50-Day MA';
+        maTone = price >= sma50 ? 'mint' : 'amber';
+      }
+      return {
+        ...item,
+        live: q,
+        price,
+        dayPct: q ? q.dayPct : null,
+        month1Pct: q ? q.month1Pct : null,
+        month3Pct: q ? q.month3Pct : null,
+        year1Pct: q ? q.year1Pct : null,
+        high52: q ? q.high52 : null,
+        low52: q ? q.low52 : null,
+        drawdownPct: q ? q.drawdownPct : null,
+        sma50,
+        sma200,
+        rsi14: q ? q.rsi14 : null,
+        macd: q ? q.macd : null,
+        bollinger: q ? q.bollinger : null,
+        volume: q ? q.volume : null,
+        avgVolume20: q ? q.avgVolume20 : null,
+        lastBarDate: q ? q.lastBarDate : null,
+        sparkline: q ? q.sparkline : [],
+        maTrend,
+        maTone
+      };
+    });
+    ITEM_MAP = Object.fromEntries(ITEMS.map((x) => [x.symbol, x]));
+  }
 
-  const ITEM_MAP = Object.fromEntries(ITEMS.map((x) => [x.symbol, x]));
+  rebuildData(LIVE);
 
   function loadWatchlistSafe() {
     const fallback = ['VOO', 'QQQM', 'SCHD', 'SMH', 'RSP', 'AVGO', 'NVDA', 'IONQ', 'GOOGL'];
@@ -183,38 +191,116 @@
     return moodPillHTML(dipVerdict);
   }
 
-  // ---------------- Freshness Badge & Modal ----------------
-  function initFreshness() {
+  // ---------------- Freshness Badge, Exact Date/Time & Auto-Sync from GitHub ----------------
+  function getShortStampPT() {
+    if (LIVE.refreshedShortPT) return LIVE.refreshedShortPT;
+    if (LIVE.refreshedIso) {
+      try {
+        const d = new Date(LIVE.refreshedIso);
+        const s = d.toLocaleString('en-US', {
+          timeZone: 'America/Los_Angeles',
+          month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
+        });
+        return s.replace(',', ' ·') + ' PT';
+      } catch (_) {}
+    }
+    return LIVE.refreshedAtPT || 'Pending';
+  }
+
+  function updateFreshnessBadge() {
     const label = document.getElementById('freshnessLabel');
-    const count = LIVE.tickersFetched || Object.keys(QUOTES).length;
-    label.textContent = `v20 · Live (${count})`;
+    const dot = document.querySelector('#freshnessBtn .live-dot');
+    const stamp = getShortStampPT();
+    if (label) label.textContent = stamp;
+
+    // Visual honesty: green dot when updated within 20h, amber dot if older!
+    if (dot && LIVE.refreshedIso) {
+      const ageHrs = (Date.now() - Date.parse(LIVE.refreshedIso)) / 3600000;
+      dot.style.background = ageHrs > 20 ? '#d98a2b' : '#24946c';
+    }
+
+    const bannerStamp = document.getElementById('todayLiveStamp');
+    if (bannerStamp) bannerStamp.textContent = `🕒 Updated ${LIVE.refreshedAtPT || stamp}`;
+  }
+
+  function renderAllViews() {
+    updateFreshnessBadge();
+    renderToday();
+    renderScreener();
+    renderCompare();
+    renderDataLab();
+  }
+
+  async function syncLiveFromGitHub(manual = false) {
+    if (!location.protocol.startsWith('http')) return;
+    const isGitHubPages = location.hostname.includes('github.io');
+    const urls = isGitHubPages
+      ? [`${RAW_LIVE_URL}?t=${Date.now()}`, `./data/live_market.json?t=${Date.now()}`]
+      : [`./data/live_market.json?t=${Date.now()}`];
+
+    for (const u of urls) {
+      try {
+        const res = await fetch(u, { cache: 'no-store' });
+        if (!res.ok) continue;
+        const remote = await res.json();
+        if (!remote || !remote.quotes) continue;
+        const remoteTs = remote.refreshedIso ? Date.parse(remote.refreshedIso) : 0;
+        const localTs = LIVE.refreshedIso ? Date.parse(LIVE.refreshedIso) : 0;
+        if (remoteTs > localTs) {
+          rebuildData(remote);
+          renderAllViews();
+          showToast(`✨ Fresh data loaded (${getShortStampPT()})!`);
+          return true;
+        }
+        if (manual) {
+          showToast(`✅ Already on latest (${getShortStampPT()})`);
+        }
+        return false;
+      } catch (_) {}
+    }
+    if (manual) showToast('⚠️ Could not reach live feed right now');
+    return false;
+  }
+
+  function initFreshness() {
+    updateFreshnessBadge();
 
     document.getElementById('freshnessBtn').addEventListener('click', () => {
+      const count = LIVE.tickersFetched || Object.keys(QUOTES).length;
       const body = document.getElementById('freshnessModalBody');
       body.innerHTML = `
         <button class="modal-close" id="closeFreshModal" aria-label="Close">×</button>
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
           <img src="./assets/stickers/mascots/cat_detective.png" style="width:56px;height:56px;object-fit:contain;" />
           <div>
-            <h2 style="font-family:var(--font-display);font-size:1.25rem;">Live Data Proof & Daily Refresh Schedule</h2>
-            <p class="section-subtitle">Real numbers only · Zero made-up prices · Clickable sources</p>
+            <h2 style="font-family:var(--font-display);font-size:1.25rem;">Live Data Proof & Auto-Sync Status</h2>
+            <p class="section-subtitle">v21 · Real numbers only · Automatic Phone Sync</p>
           </div>
         </div>
         <div class="analyst-story-card">
           <strong>📡 Latest Live Fetch Status</strong>
-          <p style="margin-top:6px;">• <strong>Last Refreshed:</strong> <span class="mono">${LIVE.refreshedAtPT}</span></p>
-          <p>• <strong>Data Source:</strong> ${LIVE.source || 'Yahoo Finance Live API'} (fetched <strong>${count}</strong> tickers with 1 year of real daily bars)</p>
-          <p>• <strong>Auto-Calculated Indicators:</strong> 50/200-day Moving Averages, RSI(14), MACD(12,26,9), Bollinger Bands(20,2), and 52-week pullbacks are computed directly from real closing prices.</p>
+          <p style="margin-top:6px;">• <strong>Last Updated:</strong> <span class="mono">${LIVE.refreshedAtPT || getShortStampPT()}</span></p>
+          <p>• <strong>Data Source:</strong> ${LIVE.source || 'Yahoo Finance Live API'} (<strong>${count}</strong> tickers with 1Y OHLCV bars)</p>
+          <p>• <strong>Auto-Sync:</strong> Every time you open Lilac Folio on your phone or tablet, it automatically checks GitHub's latest live snapshot — no laptop or manual push needed!</p>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="kfs-expand-btn" id="forceSyncLiveBtn" style="padding:8px 16px;font-size:0.86rem;">🔄 Check Fresh Data Now</button>
+          </div>
         </div>
         <div class="analyst-story-card">
-          <strong>⏰ Daily Auto-Refresh Schedule (Pacific Time)</strong>
-          <p style="margin-top:6px;">☀️ <strong>7:00 AM PT</strong> (right after US market open): overnight headlines & morning watchlist.</p>
-          <p>🌆 <strong>2:00 PM PT</strong> (1 hour after 1:00 PM PT market close): fresh closing prices, updated RSI/MA/MACD, and closing wrap.</p>
-          <p style="margin-top:8px;font-size:0.84rem;color:var(--ink-soft);">Once deployed to free GitHub Pages / Cloudflare Pages, the included <code>daily-refresh.yml</code> runs automatically every weekday at <strong>$0/month</strong> — so your phone & tablet always open fresh!</p>
+          <strong>⏰ Automatic Weekday Schedule (Pacific Time)</strong>
+          <p style="margin-top:6px;">☀️ <strong>7:12 AM & 7:42 AM PT</strong> — morning open prices, movers & fresh news.</p>
+          <p>🌤️ <strong>10:15 AM PT</strong> — mid-day market pulse check.</p>
+          <p>🌆 <strong>2:12 PM & 2:42 PM PT</strong> — after-close prices, updated RSI/MA/MACD & closing stories.</p>
         </div>
       `;
       document.getElementById('freshnessModal').classList.add('open');
       document.getElementById('closeFreshModal').onclick = () => document.getElementById('freshnessModal').classList.remove('open');
+      document.getElementById('forceSyncLiveBtn').onclick = async () => {
+        const btn = document.getElementById('forceSyncLiveBtn');
+        btn.textContent = '⏳ Checking GitHub...';
+        await syncLiveFromGitHub(true);
+        document.getElementById('freshnessModal').classList.remove('open');
+      };
     });
   }
 
@@ -279,9 +365,9 @@
         : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
             ${headlines.slice(0, 6).map((h) => `
               <a href="${h.link}" target="_blank" rel="noopener" style="display:block;padding:11px 14px;border-radius:14px;background:var(--bar-box-bg);border:1px solid var(--border-warm);text-decoration:none;">
-                <div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:5px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap;">
                   <span class="badge badge-lilac">${h.category}</span>
-                  <span style="font-size:0.75rem;color:var(--ink-muted);">${(h.pubDate || '').slice(0, 16)}</span>
+                  <span class="news-time-pill">🕒 ${h.pubDatePT || h.pubShortPT || (h.pubDate || '').slice(0, 16)}</span>
                 </div>
                 <div style="font-size:0.9rem;font-weight:800;color:var(--ink);line-height:1.38;">${h.title} ↗</div>
               </a>
@@ -306,8 +392,11 @@
         <article class="story-card">
           <div class="story-header">
             <img class="story-sticker" src="${n.sticker}" alt="" />
-            <div>
-              <span class="pill pill-lilac">${n.category} · ${idx + 1} / ${stories.length}</span>
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                <span class="pill pill-lilac" style="margin:0;">${n.category} · ${idx + 1} / ${stories.length}</span>
+                <span class="news-time-pill">🕒 ${n.publishedAtPT || n.date || LIVE.refreshedAtPT || getShortStampPT()}</span>
+              </div>
               <h3 class="story-title">${n.headline}</h3>
             </div>
           </div>
@@ -472,7 +561,7 @@
     const curated = (LIVE.aiDailyPulse && LIVE.aiDailyPulse[sym]) || (RESEARCH.todayPulse && RESEARCH.todayPulse[sym]) || null;
     const liveNewsItem = (LIVE.tickerNews && LIVE.tickerNews[sym]) || null;
     const dayPct = q ? q.dayPct : null;
-    const barDate = q && q.lastBarDate ? q.lastBarDate : (curated ? curated.date : 'Latest');
+    const barDate = (curated && curated.date) || LIVE.refreshedShortPT || (q && q.lastBarDate) || 'Latest';
     const moveTone = dayPct == null ? 'lilac' : dayPct >= 0 ? 'mint' : 'coral';
     const moveLabel = dayPct == null ? 'Latest' : `${dayPct >= 0 ? '📈 ' : '📉 '}${fmtPct(dayPct)} Today`;
 
@@ -482,7 +571,7 @@
     } else if (dayPct != null && Math.abs(dayPct) < 1.0) {
       whyText = `<strong>Calm, quiet session</strong> — no big company shock; mostly drifting gently with the overall market.`;
     } else if (dayPct != null && dayPct <= -3.0) {
-      whyText = `<strong>Sold off noticeably today</strong> alongside broader sector pullback & nervous sentiment ahead of next week's Fed meeting.`;
+      whyText = `<strong>Sold off noticeably today</strong> alongside broader sector pullback & nervous sentiment.`;
     } else if (dayPct != null && dayPct >= 2.0) {
       whyText = `<strong>Buyers stepped in today</strong> — outperforming the market as money rotated into this group.`;
     } else {
@@ -490,8 +579,8 @@
     }
 
     const freshLinkHtml = liveNewsItem
-      ? `<div class="pulse-src"><span>🗞️ Fresh headline (${liveNewsItem.pubDate}):</span> <a href="${liveNewsItem.link}" target="_blank" rel="noopener">${liveNewsItem.title} ↗</a></div>`
-      : `<div class="pulse-src"><span>✅ Checked fresh feeds (last 96h) — no older stale news shown.</span></div>`;
+      ? `<div class="pulse-src"><span class="news-time-pill">🗞️ ${liveNewsItem.pubDate || liveNewsItem.pubDatePT}</span> <a href="${liveNewsItem.link}" target="_blank" rel="noopener">${liveNewsItem.title} ↗</a></div>`
+      : `<div class="pulse-src"><span>✅ Checked live feeds (${getShortStampPT()}) — no breaking single-stock shock.</span></div>`;
 
     const moodSticker = dayPct == null
       ? './assets/stickers/mascots/cat_detective.png'
@@ -510,7 +599,7 @@
               <span class="pill pill-pink" style="margin:0;">⚡ Today's 1-Line Pulse</span>
               <span class="pill pill-${moveTone}" style="margin:0;">${moveLabel}</span>
             </div>
-            <span style="font-size:0.76rem;font-weight:800;color:var(--ink-soft);">📅 ${barDate} (Fresh)</span>
+            <span class="news-time-pill">🕒 ${barDate}</span>
           </div>
           <div class="pulse-line">${whyText}</div>
           ${freshLinkHtml}
@@ -1359,4 +1448,6 @@
   renderScreener();
   renderCompare();
   renderDataLab();
+  // Silently check GitHub for an even newer live_market.json right on open (no manual push needed!)
+  setTimeout(() => { syncLiveFromGitHub(false); }, 400);
 })();
