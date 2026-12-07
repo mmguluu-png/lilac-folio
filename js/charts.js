@@ -295,7 +295,7 @@ window.KawaiiChart = (function () {
           if (series[i] != null) pts.push(`${xAt(i).toFixed(1)},${yAt(series[i]).toFixed(1)}`);
         }
         if (pts.length < 2) return '';
-        return `<polyline fill="none" stroke="${color}" stroke-width="2.3" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${pts.join(' ')}" />`;
+        return `<polyline class="kchart-line-draw" fill="none" stroke="${color}" stroke-width="2.3" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${pts.join(' ')}" />`;
       };
       const ma50Svg = cfg.showMA50 ? makeLine(ma50, '#8562d6') : '';
       const ma200Svg = cfg.showMA200 ? makeLine(ma200, '#c89632', '6 4') : '';
@@ -352,7 +352,7 @@ window.KawaiiChart = (function () {
       const pkX = xAt(peakIdx), pkY = Math.max(PAD_T + 8, yAt(h[peakIdx]) - 8);
       const trX = xAt(troughIdx), trY = Math.min(PAD_T + priceH - 6, yAt(l[troughIdx]) + 10);
       const peakStarSvg = `
-        <path d="M${pkX.toFixed(1)},${(pkY - 7).toFixed(1)} l2,4.5 4.8,0.5 -3.6,3.2 1,4.8 -4.2,-2.5 -4.2,2.5 1,-4.8 -3.6,-3.2 4.8,-0.5z" fill="#f5cf6e" stroke="#9e7220" stroke-width="1" />
+        <path class="kchart-star-twinkle" d="M${pkX.toFixed(1)},${(pkY - 7).toFixed(1)} l2,4.5 4.8,0.5 -3.6,3.2 1,4.8 -4.2,-2.5 -4.2,2.5 1,-4.8 -3.6,-3.2 4.8,-0.5z" fill="#f5cf6e" stroke="#9e7220" stroke-width="1" />
         <circle cx="${trX.toFixed(1)}" cy="${trY.toFixed(1)}" r="4.5" fill="#f7dce6" stroke="#b2436c" stroke-width="1.3" />
         <circle cx="${trX.toFixed(1)}" cy="${trY.toFixed(1)}" r="1.8" fill="#b2436c" />
       `;
