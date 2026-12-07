@@ -92,6 +92,7 @@ window.KawaiiChart = (function () {
       `;
 
       fs.classList.add('open');
+      document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
 
       mount(fs.querySelector('#kfsChartMount'), quoteObj, {
@@ -108,6 +109,7 @@ window.KawaiiChart = (function () {
 
     function closeFs() {
       fs.classList.remove('open');
+      document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
     }
 
@@ -179,19 +181,20 @@ window.KawaiiChart = (function () {
       yMin -= yPad;
       yMax += yPad;
 
-      // Responsive SVG Geometry: BIG, tall & ultra-readable on Samsung phones, wide on Tablets & Horizontal mode!
+      // Responsive SVG Geometry: BIG, tall & ultra-readable on Samsung phones, sleek wide landscape in Horizontal mode!
       const isNarrowMobile = !opts.isFullscreen && window.innerWidth < 640;
       const isFsVert = opts.isFullscreen && opts.forceOrientation === 'vertical';
       const isFsHoriz = opts.isFullscreen && opts.forceOrientation === 'horizontal';
+      const isRot90 = Boolean(opts.isRotated90);
 
       const W = isFsHoriz ? 860 : isFsVert ? 440 : isNarrowMobile ? 420 : 760;
-      const H_PRICE = isFsVert ? 330 : isNarrowMobile ? 255 : isFsHoriz ? 280 : 250;
-      const H_VOL = isNarrowMobile ? 42 : 46;
-      const H_RSI = cfg.showRSI ? (isFsVert ? 94 : 84) : 0;
-      const PAD_L = 10, PAD_R = isNarrowMobile || isFsVert ? 54 : 62, PAD_T = 14, PAD_B = 22;
+      const H_PRICE = isRot90 ? 165 : isFsVert ? 330 : isNarrowMobile ? 255 : isFsHoriz ? 260 : 250;
+      const H_VOL = isRot90 ? 32 : isNarrowMobile ? 42 : 46;
+      const H_RSI = cfg.showRSI ? (isRot90 ? 60 : isFsVert ? 94 : 84) : 0;
+      const PAD_L = 10, PAD_R = isNarrowMobile || isFsVert ? 54 : 62, PAD_T = isRot90 ? 10 : 14, PAD_B = isRot90 ? 18 : 22;
       const TOTAL_H = H_PRICE + H_VOL + H_RSI + PAD_B;
       const plotW = W - PAD_L - PAD_R;
-      const priceH = H_PRICE - PAD_T - 10;
+      const priceH = H_PRICE - PAD_T - (isRot90 ? 6 : 10);
       const lblFont = isNarrowMobile || isFsVert ? 12 : 11;
 
       const xAt = (i) => PAD_L + (c.length === 1 ? plotW / 2 : (i / (c.length - 1)) * plotW);
@@ -339,7 +342,8 @@ window.KawaiiChart = (function () {
       const cornerMascot = isUp
         ? './assets/stickers/mascots/shiba_uptrend.png'
         : './assets/stickers/mascots/cat_detective.png';
-      const mascotCornerSvg = `<image href="${cornerMascot}" x="${PAD_L + 4}" y="${H_PRICE - 54}" width="42" height="42" opacity="0.88" style="pointer-events:none;" />`;
+      const mascotSz = isRot90 ? 32 : 42;
+      const mascotCornerSvg = `<image href="${cornerMascot}" x="${PAD_L + 4}" y="${H_PRICE - mascotSz - 6}" width="${mascotSz}" height="${mascotSz}" opacity="0.88" style="pointer-events:none;" />`;
 
       const lastRsiVal = rsi[rsi.length - 1];
 
@@ -373,7 +377,8 @@ window.KawaiiChart = (function () {
             <button class="kov-pill active-gold" data-guide="1" style="margin-left:auto;"><img class="kov-ico" src="./assets/stickers/mascots/bear_desk.png" alt="" />📖 Guide</button>
           </div>
 
-          <div class="kchart-svg-wrap">
+          <div class="kchart-svg-wrap" style="position:relative;">
+            ${!opts.isFullscreen ? `<span class="kchart-tap-badge" data-expand="1">⤢ Tap chart to zoom</span>` : ''}
             <svg class="kchart-svg" viewBox="0 0 ${W} ${TOTAL_H}" preserveAspectRatio="xMidYMid meet">
               ${gridSvg}
               ${bbSvg}
@@ -401,8 +406,9 @@ window.KawaiiChart = (function () {
       root.querySelectorAll('[data-ov]').forEach((b) => { b.onclick = () => { cfg[b.dataset.ov] = !cfg[b.dataset.ov]; render(); }; });
       const guideBtn = root.querySelector('[data-guide]');
       if (guideBtn) guideBtn.onclick = () => { if (window.openChartGuideModal) window.openChartGuideModal(); };
-      const expandBtn = root.querySelector('[data-expand]');
-      if (expandBtn) expandBtn.onclick = () => openFullscreenChart(quoteObj, { ...cfg });
+      root.querySelectorAll('[data-expand]').forEach((el) => {
+        el.onclick = (e) => { e.stopPropagation(); openFullscreenChart(quoteObj, { ...cfg }); };
+      });
 
       const hit = root.querySelector(`#${uid}_hit`);
       const cx = root.querySelector(`#${uid}_cx`);
@@ -416,7 +422,8 @@ window.KawaiiChart = (function () {
         let ratio;
         if (opts.isRotated90) {
           // When rotated 90deg clockwise on a locked portrait phone, visual X runs top-to-bottom (clientY)
-          ratio = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+          const svgX = ((clientY - rect.top) / rect.height) * W;
+          ratio = Math.max(0, Math.min(1, (svgX - PAD_L) / plotW));
         } else {
           const svgX = ((clientX - rect.left) / rect.width) * W;
           ratio = Math.max(0, Math.min(1, (svgX - PAD_L) / plotW));
@@ -440,10 +447,34 @@ window.KawaiiChart = (function () {
         `;
       }
 
-      hit.addEventListener('mousemove', (e) => scrub(e.clientX, e.clientY));
-      hit.addEventListener('touchmove', (e) => {
-        if (e.touches && e.touches[0]) scrub(e.touches[0].clientX, e.touches[0].clientY);
+      // Distinguish quick tap (opens Fullscreen Big View!) vs drag/slide (scrubs crosshair!)
+      let touchStartX = 0, touchStartY = 0, touchMoved = false;
+      hit.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+          touchMoved = false;
+        }
       }, { passive: true });
+      hit.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) {
+          const dx = Math.abs(e.touches[0].clientX - touchStartX);
+          const dy = Math.abs(e.touches[0].clientY - touchStartY);
+          if (dx > 10 || dy > 10) touchMoved = true;
+          scrub(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+      hit.addEventListener('touchend', () => {
+        if (!touchMoved && !opts.isFullscreen) {
+          openFullscreenChart(quoteObj, { ...cfg });
+        }
+      });
+      hit.addEventListener('click', () => {
+        if (!opts.isFullscreen) {
+          openFullscreenChart(quoteObj, { ...cfg });
+        }
+      });
+      hit.addEventListener('mousemove', (e) => scrub(e.clientX, e.clientY));
       hit.addEventListener('mouseleave', () => {
         cx.setAttribute('visibility', 'hidden');
         dot.setAttribute('visibility', 'hidden');

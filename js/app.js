@@ -177,7 +177,7 @@
   function initFreshness() {
     const label = document.getElementById('freshnessLabel');
     const count = LIVE.tickersFetched || Object.keys(QUOTES).length;
-    label.textContent = `v17 · Live (${count})`;
+    label.textContent = `v18 · Live (${count})`;
 
     document.getElementById('freshnessBtn').addEventListener('click', () => {
       const body = document.getElementById('freshnessModalBody');
@@ -1330,7 +1330,7 @@
   };
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=17').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=18').then((reg) => reg.update()).catch(() => {});
   }
 
   initThemeToggle();
