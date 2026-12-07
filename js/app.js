@@ -177,7 +177,7 @@
   function initFreshness() {
     const label = document.getElementById('freshnessLabel');
     const count = LIVE.tickersFetched || Object.keys(QUOTES).length;
-    label.textContent = `Live · ${LIVE.refreshedAtPT || 'Dec 2026'} (${count} tickers)`;
+    label.textContent = `v17 · Live (${count})`;
 
     document.getElementById('freshnessBtn').addEventListener('click', () => {
       const body = document.getElementById('freshnessModalBody');
@@ -1330,7 +1330,7 @@
   };
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=16').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=17').then((reg) => reg.update()).catch(() => {});
   }
 
   initThemeToggle();

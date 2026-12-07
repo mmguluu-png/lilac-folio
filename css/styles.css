@@ -1230,14 +1230,35 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
   overflow-y: auto;
 }
 
-/* Smooth 90-degree rotated Horizontal mode even when phone rotation lock is ON! */
+/* Smooth 90-degree rotated Horizontal mode — dead-center on Samsung phone even with Rotation Lock ON! */
 .kfs-stage.kfs-rotated {
-  width: 100vh;
+  position: fixed;
+  top: 50%;
+  left: 50%;
   width: 100dvh;
   height: 100vw;
-  transform: rotate(90deg);
+  transform: translate(-50%, -50%) rotate(90deg);
   transform-origin: center center;
-  flex-shrink: 0;
+  overflow: hidden;
+  padding: 6px 10px;
+}
+
+.kfs-stage.kfs-rotated .kchart-shell {
+  padding: 8px 10px 6px;
+}
+
+.kfs-stage.kfs-rotated .kchart-svg-wrap {
+  max-height: calc(100vw - 148px);
+}
+
+.kfs-stage.kfs-rotated .kchart-svg {
+  max-height: calc(100vw - 158px);
+  width: 100%;
+  height: 100%;
+}
+
+.kfs-stage.kfs-rotated .kchart-hint {
+  display: none;
 }
 
 .kfs-bar {
@@ -1470,6 +1491,10 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
   .kchart-meta { font-size: 0.72rem; }
   .role-stamp { font-size: 0.78rem; padding: 4px 10px; }
   .app-main { margin: 6px; padding: 12px 12px 24px; border-radius: 18px; }
+  .modal-backdrop { padding: 6px; }
+  .modal-sheet { padding: 14px 12px 20px; border-radius: 20px; }
+  .kchart-shell { padding: 10px 8px 8px; border-radius: 14px; }
+  .kchart-svg-wrap { padding: 4px 2px; }
 }
 
 @media (max-width: 860px) {
