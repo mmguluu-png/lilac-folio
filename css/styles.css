@@ -814,6 +814,109 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
   padding: 7px 12px; border-radius: 12px; border: 1.5px solid var(--border-warm);
   background: var(--bar-box-bg); font-family: inherit; font-weight: 800; color: var(--ink); font-size: 0.9rem;
 }
+/* Apple-Style Mobile-Friendly Head-to-Head Side-by-Side Compare Duel */
+.duel-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--card-bg);
+  border: 1.5px solid var(--border-warm);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.duel-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.duel-table th, .duel-table td {
+  padding: 12px 10px;
+  text-align: center;
+  border-bottom: 1px solid var(--border-warm);
+  vertical-align: middle;
+}
+
+.duel-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--lilac-box);
+  border-bottom: 2px solid var(--lilac-border);
+  z-index: 4;
+}
+
+.duel-row-label {
+  background: var(--bar-box-bg);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--gold-label);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-align: left !important;
+  padding: 7px 14px !important;
+  border-bottom: 1px solid var(--border-warm);
+}
+
+.duel-cell-win {
+  background: color-mix(in srgb, var(--mint-pill-bg) 42%, transparent);
+}
+
+.duel-head-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.duel-head-box img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  background: var(--card-bg);
+  border-radius: 14px;
+  border: 1.5px solid var(--border-warm);
+  padding: 3px;
+}
+
+.duel-sym {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.duel-price {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.duel-val-big {
+  font-family: var(--font-mono);
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.duel-win-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--mint-pill-ink);
+  background: var(--mint-pill-bg);
+  padding: 1px 7px;
+  border-radius: 99px;
+  margin-top: 3px;
+}
+
+@media (max-width: 600px) {
+  .duel-table th, .duel-table td { padding: 10px 6px; }
+  .duel-head-box img { width: 38px; height: 38px; }
+  .duel-sym { font-size: 1.04rem; }
+  .duel-val-big { font-size: 0.92rem; }
+}
+
 .compare-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .compare-col-card {
   background: var(--card-bg); border: 1.5px solid var(--border-warm);
@@ -1089,6 +1192,83 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
   font-weight: 700;
 }
 
+/* Fullscreen Big View Button & Vertical/Horizontal Overlay */
+.kfs-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--lilac) 0%, #c86f99 100%);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgba(125, 98, 200, 0.28);
+  transition: transform 0.16s ease;
+}
+.kfs-expand-btn:hover { transform: scale(1.04); }
+
+.kfs-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--sheet-bg);
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.kfs-backdrop.open { display: flex; }
+
+.kfs-stage {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sheet-bg);
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+
+/* Smooth 90-degree rotated Horizontal mode even when phone rotation lock is ON! */
+.kfs-stage.kfs-rotated {
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  transform: rotate(90deg);
+  transform-origin: center center;
+  flex-shrink: 0;
+}
+
+.kfs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1.5px solid var(--border-warm);
+  flex-shrink: 0;
+}
+
+.kfs-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kfs-body .kchart-shell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.kfs-body .kchart-svg-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* ---------------- v12 Instagram-Story Carousel & Minimal Visual Cards ---------------- */
 .story-carousel-wrap {
   position: relative;
@@ -1233,6 +1413,10 @@ body.theme-twilight .role-spec       { background: #5c2b34; color: #ffb3be; bord
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  pointer-events: none;
+}
+.mini-card img, .mini-card svg {
+  pointer-events: none;
 }
 
 .mini-viz-lbl {

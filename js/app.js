@@ -832,6 +832,7 @@
     };
     document.getElementById('closeDetailModal').onclick = () => modal.classList.remove('open');
     modal.classList.add('open');
+    body.scrollTop = 0;
   };
 
   window.toggleWatch = toggleWatch;
@@ -956,55 +957,102 @@
       `;
     }
 
-    const max1Y = Math.max(20, ...chosen.map((c) => Math.abs(c.year1Pct || 0)));
-    document.getElementById('compareCols').innerHTML = chosen.map((it) => {
-      const y1Width = Math.min(100, Math.max(8, (Math.abs(it.year1Pct || 0) / max1Y) * 100));
-      const ddWidth = Math.min(100, Math.max(6, Math.abs(it.drawdownPct || 0) * 2));
-      const rsiWidth = Math.min(100, Math.max(5, it.rsi14 || 50));
-      return `
-        <div class="compare-col-card">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <img src="${it.sticker}" style="width:40px;height:40px;object-fit:contain;" />
-              <div>
-                <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem;">${it.symbol}</div>
-                <div style="font-size:0.75rem;color:var(--ink-soft);">${it.role} · ${it.type}</div>
-              </div>
-            </div>
-            <div style="text-align:right;">
-              <div class="mono" style="font-size:1.05rem;">${fmtMoney(it.price)}</div>
-              <div class="mono ${pctClass(it.dayPct)}" style="font-size:0.76rem;">${fmtPct(it.dayPct)}</div>
-            </div>
-          </div>
+    // Apple-style Side-by-Side Row-by-Row Duel Table (NEVER stacks vertically on phones!)
+    const colsEl = document.getElementById('compareCols');
+    colsEl.className = ''; // full-width sleek duel container
+    const nCols = chosen.length;
+    const minTableW = nCols <= 2 ? '100%' : `${nCols * 165}px`;
 
-          <div style="margin-bottom:8px;">${roleStampHTML(it.symbol, it.role)}</div>
-          <div style="margin-bottom:10px;">${dipBadgeHTML(it.dipVerdict)} <span class="badge badge-${it.verdictTone}">${it.verdictBadge}</span></div>
+    // Determine row winners cleanly for instant glance!
+    const best1YVal = Math.max(...chosen.map((c) => (c.year1Pct != null ? c.year1Pct : -999)));
+    const allEtfs = chosen.every((c) => c.type === 'ETF');
+    const lowestFee = allEtfs ? Math.min(...chosen.map((c) => (c.expenseRatio != null ? c.expenseRatio : 999))) : null;
+    const highestYield = Math.max(...chosen.map((c) => (c.yieldPct != null ? c.yieldPct : -1)));
+    const lowestTop10 = allEtfs ? Math.min(...chosen.map((c) => (c.top10Pct != null ? c.top10Pct : 999))) : null;
 
-          <div class="bar-row">
-            <div class="bar-label"><span>1-Year Return</span><span class="mono ${pctClass(it.year1Pct)}">${fmtPct(it.year1Pct)}</span></div>
-            <div class="bar-track"><div class="bar-fill ${(it.year1Pct ?? 0) >= 0 ? 'mint' : 'coral'}" style="width:${y1Width}%"></div></div>
-          </div>
-          <div class="bar-row">
-            <div class="bar-label"><span>Pullback From 52W High</span><span class="mono ${pctClass(it.drawdownPct)}">${fmtPct(it.drawdownPct)}</span></div>
-            <div class="bar-track"><div class="bar-fill coral" style="width:${ddWidth}%"></div></div>
-          </div>
-          <div class="bar-row">
-            <div class="bar-label"><span>RSI(14) Thermometer</span><span class="mono">${it.rsi14 ?? '—'}</span></div>
-            <div class="bar-track"><div class="bar-fill gold" style="width:${rsiWidth}%"></div></div>
-          </div>
+    const makeRow = (label, cellsHtml) => `
+      <tr><td class="duel-row-label" colspan="${nCols}">${label}</td></tr>
+      <tr>${cellsHtml.join('')}</tr>
+    `;
 
-          <div style="font-size:0.8rem;background:var(--bg-cream);border-radius:12px;padding:10px;border:1px solid var(--border-brown);margin:10px 0;">
-            <div><strong>50/200 MA:</strong> ${it.maTrend}</div>
-            <div><strong>${it.type === 'ETF' ? 'Annual Fee' : 'P/E Ratio'}:</strong> ${it.type === 'ETF' ? (it.expenseRatio != null ? it.expenseRatio.toFixed(2) + '%' : '—') : (it.pe != null ? it.pe.toFixed(1) + 'x' : 'Unprofitable')}</div>
-            <div><strong>Dividend Yield:</strong> ${it.yieldPct != null ? it.yieldPct.toFixed(2) + '%' : '0%'}</div>
-            <div><strong>Quality Note:</strong> ${it.fcfNote}</div>
-          </div>
-
-          <p style="font-size:0.82rem;color:var(--ink-brown);margin-bottom:10px;">${it.oneLiner}</p>
-          <button class="filter-pill" style="width:100%;justify-content:center;" onclick="window.openTickerModal('${it.symbol}')">Open Full Plain-English Card →</button>
-        </div>
-      `;
-    }).join('');
+    colsEl.innerHTML = `
+      <div class="duel-scroll">
+        <table class="duel-table" style="min-width:${minTableW};">
+          <thead>
+            <tr>
+              ${chosen.map((it) => `
+                <th>
+                  <div class="duel-head-box">
+                    <img src="${it.sticker}" alt="" />
+                    <div class="duel-sym">${it.symbol}</div>
+                    <div class="duel-price">${fmtMoney(it.price)}</div>
+                    <div class="mono ${pctClass(it.dayPct)}" style="font-size:0.78rem;">${fmtPct(it.dayPct)} today</div>
+                  </div>
+                </th>
+              `).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${makeRow('1. Mood Light', chosen.map((it) => `<td>${moodPillHTML(it.dipVerdict)}</td>`))}
+            ${makeRow('2. Asset Type', chosen.map((it) => `<td><div style="display:flex;justify-content:center;">${roleStampHTML(it.symbol, it.role)}</div></td>`))}
+            ${makeRow('3. 1-Year Return', chosen.map((it) => {
+              const win = it.year1Pct != null && it.year1Pct === best1YVal && chosen.length > 1;
+              return `<td class="${win ? 'duel-cell-win' : ''}">
+                <div class="duel-val-big ${pctClass(it.year1Pct)}">${fmtPct(it.year1Pct)}</div>
+                ${win ? `<div class="duel-win-tag">🏆 Higher 1Y</div>` : ''}
+              </td>`;
+            }))}
+            ${makeRow('4. Off 52W High (Mountain ⛰️)', chosen.map((it) => `
+              <td>
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                  ${miniMountainSVG(it.drawdownPct)}
+                  <span class="mono ${pctClass(it.drawdownPct)}" style="font-size:0.82rem;">${fmtPct(it.drawdownPct)}</span>
+                </div>
+              </td>
+            `))}
+            ${makeRow('5. RSI Thermometer 🌡️', chosen.map((it) => `
+              <td>
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                  ${miniGaugeSVG(it.rsi14)}
+                  <span class="mono" style="font-size:0.82rem;">RSI ${it.rsi14 ?? '—'}</span>
+                </div>
+              </td>
+            `))}
+            ${makeRow(allEtfs ? '6. Annual Fee (Lower = Better)' : '6. Annual Fee / P/E Price Tag', chosen.map((it) => {
+              const win = allEtfs && it.expenseRatio != null && it.expenseRatio === lowestFee && chosen.length > 1;
+              const txt = it.type === 'ETF'
+                ? (it.expenseRatio != null ? `${it.expenseRatio.toFixed(2)}%` : '—')
+                : (it.pe != null ? `${it.pe.toFixed(1)}x P/E` : 'Unprofitable');
+              const sub = it.type === 'ETF' && it.expenseRatio != null ? `$${(it.expenseRatio * 10).toFixed(2)} / $1k` : '';
+              return `<td class="${win ? 'duel-cell-win' : ''}">
+                <div class="duel-val-big">${txt}</div>
+                ${sub ? `<div style="font-size:0.74rem;color:var(--ink-soft);font-weight:700;">${sub}</div>` : ''}
+                ${win ? `<div class="duel-win-tag">🏆 Cheaper</div>` : ''}
+              </td>`;
+            }))}
+            ${makeRow('7. Dividend Yield', chosen.map((it) => {
+              const win = it.yieldPct != null && it.yieldPct > 0 && it.yieldPct === highestYield && chosen.length > 1;
+              return `<td class="${win ? 'duel-cell-win' : ''}">
+                <div class="duel-val-big">${it.yieldPct != null ? it.yieldPct.toFixed(2) + '%' : '0%'}</div>
+                ${win ? `<div class="duel-win-tag">🏆 Higher Yield</div>` : ''}
+              </td>`;
+            }))}
+            ${allEtfs ? makeRow('8. Top 10 Concentration (Lower = More Spread)', chosen.map((it) => {
+              const win = it.top10Pct != null && it.top10Pct === lowestTop10 && chosen.length > 1;
+              return `<td class="${win ? 'duel-cell-win' : ''}">
+                <div class="duel-val-big">${it.top10Pct != null ? it.top10Pct.toFixed(1) + '%' : '—'}</div>
+                ${win ? `<div class="duel-win-tag">🏆 More Spread</div>` : ''}
+              </td>`;
+            })) : makeRow('8. Quality Snapshot', chosen.map((it) => `<td style="font-size:0.82rem;font-weight:700;color:var(--ink-body);">${it.fcfNote}</td>`))}
+            ${makeRow('9. Full Chart & Story', chosen.map((it) => `
+              <td>
+                <button class="badge badge-lilac" style="padding:7px 11px;" onclick="window.openTickerModal('${it.symbol}')">📊 Open ${it.symbol} →</button>
+              </td>
+            `))}
+          </tbody>
+        </table>
+      </div>
+    `;
   }
 
   // ---------------- TAB 4: DATA LAB ----------------
@@ -1282,7 +1330,7 @@
   };
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=14').then((reg) => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=16').then((reg) => reg.update()).catch(() => {});
   }
 
   initThemeToggle();
