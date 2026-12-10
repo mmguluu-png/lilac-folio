@@ -275,7 +275,7 @@
           <img src="./assets/stickers/mascots/cat_detective.png" style="width:56px;height:56px;object-fit:contain;" />
           <div>
             <h2 style="font-family:var(--font-display);font-size:1.25rem;">Live Data Proof & Auto-Sync Status</h2>
-            <p class="section-subtitle">v23 · Real numbers only · Automatic Phone Sync</p>
+            <p class="section-subtitle">v24 · Real numbers only · Automatic Phone Sync</p>
           </div>
         </div>
         <div class="analyst-story-card">
@@ -289,9 +289,9 @@
         </div>
         <div class="analyst-story-card">
           <strong>⏰ Automatic Weekday Schedule (Pacific Time)</strong>
-          <p style="margin-top:6px;">☀️ <strong>7:12 AM & 7:42 AM PT</strong> — morning open prices, movers & fresh news.</p>
-          <p>🌤️ <strong>10:15 AM PT</strong> — mid-day market pulse check.</p>
-          <p>🌆 <strong>2:12 PM & 2:42 PM PT</strong> — after-close prices, updated RSI/MA/MACD & closing stories.</p>
+          <p style="margin-top:6px;">☀️ <strong>7:00 AM PT</strong> — morning open prices, movers & fresh news.</p>
+          <p>🌆 <strong>2:00 PM PT</strong> — after-close prices, updated RSI/MA/MACD & closing stories.</p>
+          <p style="font-size:0.84rem;color:var(--ink-soft);">Mon–Fri · on-time alarm by cron-job.org, with GitHub backups.</p>
         </div>
       `;
       document.getElementById('freshnessModal').classList.add('open');

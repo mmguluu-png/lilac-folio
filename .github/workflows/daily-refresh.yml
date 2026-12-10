@@ -1,20 +1,21 @@
 name: Daily Market Data Refresh (Auto Morning + Afternoon PT)
 
 on:
-  schedule:
-    # Off-peak minutes avoid GitHub Actions :00 UTC traffic jams & include backups!
-    # 7:12 AM PT & 7:42 AM PT (morning open)
-    - cron: '12 15 * * 1-5'
-    - cron: '42 15 * * 1-5'
-    # 10:15 AM PT (mid-day live check)
-    - cron: '15 18 * * 1-5'
-    # 2:12 PM PT & 2:42 PM PT (after market close)
-    - cron: '12 22 * * 1-5'
-    - cron: '42 22 * * 1-5'
+  # MAIN on-time trigger: cron-job.org calls workflow_dispatch at exactly 7:00 AM & 2:00 PM PT.
   workflow_dispatch:
+  # BACKUP only: GitHub's own scheduler is often hours late, but still useful as a safety net.
+  schedule:
+    - cron: '12 15 * * 1-5'
+    - cron: '15 18 * * 1-5'
+    - cron: '12 22 * * 1-5'
 
 permissions:
   contents: write
+
+# Never let two refreshes run at the same time (prevents push collisions).
+concurrency:
+  group: live-market-refresh
+  cancel-in-progress: false
 
 jobs:
   refresh-market-data:
@@ -34,5 +35,14 @@ jobs:
           git config user.name "Lilac Folio Bot"
           git config user.email "bot@lilac-folio.local"
           git add data/live_market.json data/live_market.js
-          git diff --staged --quiet || git commit -m "chore: live market refresh $(date -u +'%Y-%m-%d %H:%M UTC')"
-          git push
+          if git diff --staged --quiet; then
+            echo "No data changes."
+            exit 0
+          fi
+          git commit -m "chore: live market refresh $(date -u +'%Y-%m-%d %H:%M UTC')"
+          # If anything else was pushed meanwhile, keep the bot's fresh data and retry.
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin main && git push && exit 0
+            sleep 5
+          done
+          exit 1
