@@ -339,6 +339,20 @@
     });
     const greenRatio = totalCnt ? greenCnt / totalCnt : 0.5;
 
+    // "Since yesterday" for your 20: average move, best and worst (percent only — the app keeps no dollar amounts).
+    const moves = rhSyms.map((s) => ({ s, p: QUOTES[s] && QUOTES[s].dayPct != null ? Number(QUOTES[s].dayPct) : null }))
+      .filter((m) => m.p != null);
+    const avgMove = moves.length ? moves.reduce((a, m) => a + m.p, 0) / moves.length : null;
+    const best = moves.length ? moves.reduce((a, m) => (m.p > a.p ? m : a)) : null;
+    const worst = moves.length ? moves.reduce((a, m) => (m.p < a.p ? m : a)) : null;
+    const sinceHTML = avgMove == null ? '' : `
+      <div class="room-since">
+        <span class="room-since-k">Since yesterday</span>
+        <span class="room-since-avg">Your 20 avg <b class="${avgMove >= 0 ? 'pos' : 'neg'}">${fmtPct(avgMove)}</b></span>
+        <button class="room-since-tk" onclick="window.openTickerModal('${best.s}')"><i class="up">▲</i>${best.s} <b class="pos">${fmtPct(best.p)}</b></button>
+        <button class="room-since-tk" onclick="window.openTickerModal('${worst.s}')"><i class="down">▼</i>${worst.s} <b class="${worst.p >= 0 ? 'pos' : 'neg'}">${fmtPct(worst.p)}</b></button>
+      </div>`;
+
     // Choose living sky mood purely from real live S&P 500 + VIX data!
     const skyMode = spxPct >= 0.3 ? 'sunny' : spxPct <= -0.3 ? 'rainy' : 'calm';
     const skyTitle = skyMode === 'sunny' ? 'Sunny Uptrend' : skyMode === 'rainy' ? 'Cozy Pullback' : 'Calm Breeze';
@@ -410,6 +424,7 @@
             <span class="room-stat-txt"><b>${greenCnt}/${totalCnt} up</b><small>your 20</small></span>
           </button>
         </div>
+        ${sinceHTML}
       `;
       const spxBtn = stageEl.querySelector('[data-goto-chart]');
       if (spxBtn) spxBtn.onclick = () => {
@@ -477,6 +492,8 @@
       };
     });
 
+    renderLessonCard();
+
     // BLOCK 2: Instagram-Story Swipeable Carousel (Top 3 Stories, 1 at a time!)
     renderStoryCarousel();
 
@@ -504,6 +521,50 @@
             `).join('')}
           </div>`;
     }
+  }
+
+  // One lesson per day (same card all day, Pacific time), with ‹ › to peek at others.
+  function lessonIndexForToday(n) {
+    const pt = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
+    const dayNum = Math.floor(Date.UTC(pt.getFullYear(), pt.getMonth(), pt.getDate()) / 86400000);
+    return ((dayNum % n) + n) % n;
+  }
+  function renderLessonCard() {
+    const el = document.getElementById('lessonCard');
+    const list = window.LILAC_LESSONS || [];
+    if (!el || !list.length) return;
+    const today = lessonIndexForToday(list.length);
+    if (state.lessonIdx == null) state.lessonIdx = today;
+    const i = ((state.lessonIdx % list.length) + list.length) % list.length;
+    const L = list[i];
+    const canSee = L.see && ITEM_MAP[L.see];
+    el.innerHTML = `
+      <article class="room-lesson">
+        <div class="rl-top">
+          <span class="rl-st"><img src="${L.sticker}" alt="" /></span>
+          <div class="rl-word">
+            <span class="rl-jp">${L.jp}</span>
+            <span class="rl-kana">${L.kana}</span>
+          </div>
+          <div class="room-arrows">
+            <button class="room-arrow" id="lessonPrev" aria-label="Previous lesson">‹</button>
+            <button class="room-arrow" id="lessonNext" aria-label="Next lesson">›</button>
+          </div>
+        </div>
+        <h3 class="rl-term">${L.term}</h3>
+        <p class="rl-def">${L.define}</p>
+        <div class="room-note">${L.example}</div>
+        <div class="rl-foot">
+          <span class="rl-count">${i === today ? 'Today' : 'Lesson'} · ${i + 1} / ${list.length}</span>
+          ${i !== today ? `<button class="room-link" id="lessonToday">Back to today</button>` : ''}
+          ${canSee ? `<button class="room-link" onclick="window.openTickerModal('${L.see}')">See it on ${L.see} ›</button>` : ''}
+        </div>
+      </article>
+    `;
+    document.getElementById('lessonPrev').onclick = () => { state.lessonIdx = i - 1; renderLessonCard(); };
+    document.getElementById('lessonNext').onclick = () => { state.lessonIdx = i + 1; renderLessonCard(); };
+    const back = document.getElementById('lessonToday');
+    if (back) back.onclick = () => { state.lessonIdx = today; renderLessonCard(); };
   }
 
   function renderStoryCarousel() {
