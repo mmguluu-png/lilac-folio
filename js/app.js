@@ -139,6 +139,20 @@
     </svg>`;
   }
 
+  // Soft lilac sparkline with a gold end dot (the last ~2 months), used on the Today "Your 20" cards.
+  function roomSparkSVG(arr) {
+    if (!Array.isArray(arr) || arr.length < 2) return '';
+    const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
+    const pts = arr.map((v, i) => [2 + (i / (arr.length - 1)) * 60, 19 - ((v - min) / span) * 16]);
+    const line = pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+    const last = pts[pts.length - 1];
+    return `<svg class="room-spark" viewBox="0 0 66 22" aria-hidden="true">
+      <polyline points="2,21 ${line} 62,21" fill="rgba(154,115,196,.14)" stroke="none"/>
+      <polyline points="${line}" fill="none" stroke="#9A73C4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.6" fill="#C9A45C" stroke="#fff" stroke-width="1.2"/>
+    </svg>`;
+  }
+
   function roleStampHTML(symbol, fallbackRole) {
     const map = RESEARCH.roleStamps || {};
     const st = map[symbol] || { label: fallbackRole || 'General', cls: 'role-defensive' };
@@ -334,79 +348,46 @@
         ? './assets/stickers/mascots/cat_detective.png'
         : './assets/stickers/mascots/girl_magnifier.png';
 
-    // VIX Speedometer Needle Angle (-75deg calm -> +75deg fearful)
     const vixClamped = Math.max(10, Math.min(40, vixVal));
-    const vixDeg = -75 + ((vixClamped - 10) / 30) * 150;
     const vixMood = vixVal < 18 ? 'Calm' : vixVal < 25 ? 'Breezy' : 'Windy';
-
-    // Green vs Red Mood Ring circumference (r=26 => C=163.36)
-    const ringC = 163.36;
-    const greenDash = (ringC * greenRatio).toFixed(1);
-
-    // Animated SVG Sky Scene (Sun + drifting clouds OR soft lavender rain + drifting clouds)
-    const skyArtSvg = skyMode === 'sunny'
-      ? `
-        <svg class="motion-sky-svg" viewBox="0 0 360 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <g class="sky-sun-spin" style="transform-origin: 300px 34px;">
-            <circle cx="300" cy="34" r="17" fill="#fbd778" />
-            <g stroke="#f4bd4f" stroke-width="2.6" stroke-linecap="round">
-              <line x1="300" y1="8" x2="300" y2="13" /><line x1="300" y1="55" x2="300" y2="60" />
-              <line x1="274" y1="34" x2="279" y2="34" /><line x1="321" y1="34" x2="326" y2="34" />
-              <line x1="281" y1="15" x2="285" y2="19" /><line x1="315" y1="49" x2="319" y2="53" />
-              <line x1="319" y1="15" x2="315" y2="19" /><line x1="285" y1="49" x2="281" y2="53" />
-            </g>
-          </g>
-          <g class="sky-cloud-slow" opacity="0.88">
-            <path d="M36,54 a14,14 0 0,1 26,-6 a16,16 0 0,1 30,4 a11,11 0 0,1 -2,22 h-52 a11,11 0 0,1 -2,-20 z" fill="#ffffff" />
-          </g>
-          <g class="sky-cloud-fast" opacity="0.72">
-            <path d="M180,34 a11,11 0 0,1 20,-4 a13,13 0 0,1 23,3 a9,9 0 0,1 -1,17 h-40 a9,9 0 0,1 -2,-16 z" fill="#fffaf0" />
-          </g>
-          <path class="sky-wave-draw" d="M12,92 Q68,78 120,84 T230,66 T348,46" fill="none" stroke="#24946c" stroke-width="3" stroke-linecap="round" opacity="0.55" />
-        </svg>
-      `
-      : skyMode === 'rainy'
-        ? `
-          <svg class="motion-sky-svg" viewBox="0 0 360 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <g class="sky-cloud-slow" opacity="0.9">
-              <path d="M40,42 a15,15 0 0,1 28,-6 a18,18 0 0,1 34,4 a12,12 0 0,1 -2,23 h-58 a11,11 0 0,1 -2,-21 z" fill="#e9e0f8" />
-            </g>
-            <g class="sky-cloud-fast" opacity="0.82">
-              <path d="M210,36 a14,14 0 0,1 26,-5 a16,16 0 0,1 31,4 a11,11 0 0,1 -2,21 h-53 a10,10 0 0,1 -2,-20 z" fill="#dfd3f5" />
-            </g>
-            <g class="sky-rain-fall" stroke="#9b7ee2" stroke-width="2.2" stroke-linecap="round" opacity="0.55">
-              <line x1="65" y1="68" x2="59" y2="82" /><line x1="88" y1="66" x2="82" y2="80" />
-              <line x1="110" y1="70" x2="104" y2="84" /><line x1="234" y1="62" x2="228" y2="76" />
-              <line x1="258" y1="64" x2="252" y2="78" /><line x1="282" y1="60" x2="276" y2="74" />
-            </g>
-            <g class="sky-rain-fall-2" stroke="#c89fd8" stroke-width="2" stroke-linecap="round" opacity="0.45">
-              <line x1="76" y1="74" x2="70" y2="88" /><line x1="126" y1="68" x2="120" y2="82" />
-              <line x1="246" y1="70" x2="240" y2="84" /><line x1="296" y1="66" x2="290" y2="80" />
-            </g>
-          </svg>
-        `
-        : `
-          <svg class="motion-sky-svg" viewBox="0 0 360 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <g class="sky-cloud-slow" opacity="0.88">
-              <path d="M52,48 a14,14 0 0,1 26,-6 a16,16 0 0,1 30,4 a11,11 0 0,1 -2,22 h-52 a11,11 0 0,1 -2,-20 z" fill="#ffffff" />
-            </g>
-            <g class="sky-cloud-fast" opacity="0.78">
-              <path d="M216,38 a12,12 0 0,1 22,-4 a14,14 0 0,1 26,3 a10,10 0 0,1 -2,18 h-44 a9,9 0 0,1 -2,-17 z" fill="#f7f1ff" />
-            </g>
-            <circle class="sky-star-twinkle" cx="170" cy="26" r="3" fill="#e8ba55" />
-            <circle class="sky-star-twinkle-2" cx="318" cy="28" r="2.6" fill="#9b7ee2" />
-            <path class="sky-wave-draw" d="M16,86 Q100,76 180,82 T344,78" fill="none" stroke="#8562d6" stroke-width="2.6" stroke-linecap="round" opacity="0.45" />
-          </svg>
-        `;
 
     // v25 "room" hero: the market at a glance — one mood word, one big number, two rings.
     const spxPrice = spx && spx.price != null ? Number(spx.price).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '—';
     const vixTone = vixVal < 18 ? 'mint' : vixVal < 25 ? 'gold' : 'coral';
     const vixFill = Math.round(((vixClamped - 10) / 30) * 100);
+    // Illustrated diorama: glowing sun / moon / rain cloud, layered lilac & sakura hills, falling petals.
+    const kanji = skyMode === 'sunny' ? { k: '晴', r: 'はれ' } : skyMode === 'rainy' ? { k: '雨', r: 'あめ' } : { k: '凪', r: 'なぎ' };
+    const petals = Array.from({ length: 9 }, (_, i) =>
+      `<i class="rh-petal" style="--x:${6 + i * 11}%;--s:${8 + (i % 3) * 3}px;--d:${9 + (i % 4) * 2.5}s;--dl:${-i * 1.7}s"></i>`).join('');
+    const rain = skyMode === 'rainy'
+      ? `<g class="rh-rain" stroke="#A98BD6" stroke-width="2" stroke-linecap="round" opacity=".5">${
+          Array.from({ length: 14 }, (_, i) => `<line x1="${20 + i * 26}" y1="${40 + (i % 3) * 12}" x2="${14 + i * 26}" y2="${56 + (i % 3) * 12}"/>`).join('')}</g>`
+      : '';
+    const sceneSvg = `
+      <svg class="rh-scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+        <g class="rh-cloud rh-cloud-a"><path d="M40,92 a16,16 0 0,1 30,-7 a19,19 0 0,1 35,5 a13,13 0 0,1 -2,25 h-60 a12,12 0 0,1 -3,-23 z" fill="#fff" opacity=".85"/></g>
+        <g class="rh-cloud rh-cloud-b"><path d="M250,58 a12,12 0 0,1 22,-5 a14,14 0 0,1 26,4 a10,10 0 0,1 -2,19 h-45 a9,9 0 0,1 -1,-18 z" fill="#fff" opacity=".7"/></g>
+        ${rain}
+      </svg>
+      <svg class="rh-scene rh-hills" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="rhH1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9DCF7"/><stop offset="1" stop-color="#D9C6F0"/></linearGradient>
+          <linearGradient id="rhH2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8D9E5"/><stop offset="1" stop-color="#F0C2D4"/></linearGradient>
+          <linearGradient id="rhH3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF8F1"/><stop offset="1" stop-color="#F6EBDD"/></linearGradient>
+        </defs>
+        <path d="M-10,206 C60,170 120,188 190,176 C260,164 320,150 410,168 L410,300 L-10,300 Z" fill="url(#rhH1)"/>
+        <path d="M-10,236 C70,212 150,226 220,214 C290,202 350,206 410,220 L410,300 L-10,300 Z" fill="url(#rhH2)" class="rh-shadow"/>
+        <path class="rh-trend" d="M20,240 C80,232 120,214 170,218 C220,222 250,196 300,186 C330,180 360,170 384,160" fill="none" stroke="${spxPct >= 0 ? '#4CB98D' : '#DE7792'}" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 7" opacity=".75" vector-effect="non-scaling-stroke"/>
+        <path d="M-10,262 C80,248 170,258 250,250 C320,243 370,246 410,252 L410,300 L-10,300 Z" fill="url(#rhH3)" class="rh-shadow"/>
+      </svg>`;
+
     if (stageEl) {
       stageEl.innerHTML = `
         <div class="room-hero sky-${skyMode}">
-          ${skyArtSvg}
+          <div class="rh-orb" aria-hidden="true"></div>
+          ${sceneSvg}
+          ${petals}
+          <div class="rh-kan" aria-hidden="true"><span>${kanji.k}</span><small>${kanji.r}</small></div>
           <div class="room-hero-txt">
             <span class="room-chip">きょう · Today</span>
             <h1>${skyTitle}</h1>
@@ -448,7 +429,7 @@
         .map((s) => {
           const q = QUOTES[s];
           const up = q.dayPct >= 0;
-          return `<button class="room-tk ${up ? 'up' : 'down'}" onclick="window.openTickerModal('${s}')"><b>${s}</b><span class="${up ? 'pos' : 'neg'}">${fmtPct(q.dayPct)}</span></button>`;
+          return `<button class="room-tk ${up ? 'up' : 'down'}" onclick="window.openTickerModal('${s}')"><b>${s}</b><span class="${up ? 'pos' : 'neg'}">${fmtPct(q.dayPct)}</span>${roomSparkSVG(q.sparkline)}</button>`;
         }).join('');
       tapeEl.innerHTML = chips;
     }
@@ -601,40 +582,33 @@
     }, { passive: true });
   }
 
+  // v25 room card: sticker in a gold ring, ticker + one quiet role line, price, mountain + RSI, mood dot.
+  function roleShortText(symbol, fallbackRole) {
+    const st = (RESEARCH.roleStamps || {})[symbol];
+    const raw = st ? st.label : (fallbackRole || '');
+    return raw.replace(/^[^A-Za-z]+/, '').replace(/^Mixed:\s*/, '').trim();
+  }
+  function moodOf(dipVerdict) {
+    if (dipVerdict === 'Falling Knife Risk') return { cls: 'careful', label: 'Careful' };
+    if (dipVerdict === 'Quality Dip' || dipVerdict === 'Wait / Expensive') return { cls: 'watch', label: 'Watch' };
+    return { cls: 'steady', label: 'Steady' };
+  }
   function buildMinimalVisualCard(it, stickerOverride) {
     const isSaved = state.watchlist.has(it.symbol);
+    const mood = moodOf(it.dipVerdict);
     return `
-      <article class="mini-card" onclick="window.openTickerModal('${it.symbol}')">
-        <div class="mini-card-head">
-          <div class="mini-card-left">
-            <img class="mini-sticker" src="${stickerOverride || it.sticker}" alt="" />
-            <div>
-              <div class="mini-sym">${it.symbol}</div>
-              <div class="mini-price">${fmtMoney(it.price)} <span class="${pctClass(it.dayPct)}" style="font-size:0.78rem;">${fmtPct(it.dayPct)}</span></div>
-            </div>
-          </div>
-          ${moodPillHTML(it.dipVerdict)}
+      <article class="room-tcard" onclick="window.openTickerModal('${it.symbol}')">
+        <div class="rtc-top">
+          <span class="rtc-st"><img src="${stickerOverride || it.sticker}" alt="" /></span>
+          <span class="rtc-id"><b>${it.symbol}</b><small>${roleShortText(it.symbol, it.role)}</small></span>
+          <button class="rtc-fav ${isSaved ? 'saved' : ''}" title="Save" aria-label="Save ${it.symbol}" onclick="window.toggleWatch('${it.symbol}', event)">${isSaved ? '★' : '☆'}</button>
         </div>
-
-        ${roleStampHTML(it.symbol, it.role)}
-
-        <div class="mini-visuals">
-          <div class="mini-viz-box">
-            ${miniMountainSVG(it.drawdownPct)}
-            <div class="mini-viz-lbl">⛰️ ${fmtPct(it.drawdownPct)}</div>
-          </div>
-          <div class="mini-viz-box">
-            ${miniGaugeSVG(it.rsi14)}
-            <div class="mini-viz-lbl">🌡️ RSI ${it.rsi14 ?? '—'}</div>
-          </div>
+        <div class="rtc-price"><b>${fmtMoney(it.price)}</b><span class="${pctClass(it.dayPct)}">${fmtPct(it.dayPct)}</span></div>
+        <div class="rtc-viz">
+          <span class="rtc-v">${miniMountainSVG(it.drawdownPct)}<small>${fmtPct(it.drawdownPct)} off high</small></span>
+          <span class="rtc-v">${miniGaugeSVG(it.rsi14)}<small>RSI ${it.rsi14 ?? '—'}</small></span>
         </div>
-
-        <div class="mini-tap-hint">
-          <span>Tap for chart & story →</span>
-          <button class="fav-btn ${isSaved ? 'saved' : ''}" style="width:28px;height:28px;font-size:0.86rem;" title="Save" onclick="window.toggleWatch('${it.symbol}', event)">
-            ${isSaved ? '⭐' : '☆'}
-          </button>
-        </div>
+        <div class="rtc-mood mood-${mood.cls}"><i></i>${mood.label}</div>
       </article>
     `;
   }
@@ -648,8 +622,8 @@
 
     if (nonAiStamp) {
       nonAiStamp.textContent = liveIdeas
-        ? `🗓️ Ideas updated: ${liveIdeas.updatedDatePT} · Next fresh batch: ${liveIdeas.nextDatePT} (2×/week)`
-        : `🗓️ Updated: ${LIVE.refreshedShortPT || getShortStampPT()} · Rotates 2×/week (Mon & Thu)`;
+        ? `Updated ${liveIdeas.updatedDatePT} · next batch ${liveIdeas.nextDatePT}`
+        : `Updated ${LIVE.refreshedShortPT || getShortStampPT()} · new ideas Mon & Thu`;
     }
 
     const ideaList = liveIdeas ? liveIdeas.items : (RESEARCH.outsideBubble || []);
@@ -811,8 +785,8 @@
     const ytFeed = LIVE.youtuberFeed || null;
     if (ytStamp) {
       ytStamp.textContent = ytFeed && ytFeed.checkedAtPT
-        ? `🗓️ YouTube checked: ${ytFeed.checkedAtPT} · Auto-updates every weekday`
-        : `🗓️ Checked: ${LIVE.refreshedAtPT || getShortStampPT()} · Auto-updates weekly+`;
+        ? `Checked ${ytFeed.checkedAtPT}`
+        : `Checked ${LIVE.refreshedAtPT || getShortStampPT()}`;
     }
 
     const tabsEl = document.getElementById('creatorTabs');
@@ -935,7 +909,7 @@
       return true;
     });
 
-    document.getElementById('screenerResultCount').textContent = `${list.length} tickers · Tap any card for its live chart & full story`;
+    document.getElementById('screenerResultCount').textContent = `${list.length} tickers`;
 
     const grid = document.getElementById('tickerGrid');
     if (list.length === 0) {

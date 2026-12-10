@@ -93,68 +93,35 @@
 
     <!-- ==================== TAB 2: DISCOVER (MAX 3 CLEAN BLOCKS!) ==================== -->
     <section id="tab-discover" class="tab-panel">
-      <div class="section-banner">
-        <div class="banner-copy">
-          <div class="banner-kicker">✨ Discover · Outside Your Bubble</div>
-          <h1>Fresh non-AI ideas, big drops & 5 calm voices</h1>
-          <p>Visual cards only — 1 sticker, 1 big number, 1 mood. Tap any card to read the full story & chart!</p>
+      <div class="room-mini">
+        <div class="room-mini-txt">
+          <span class="room-chip">はっけん · Discover</span>
+          <h1>Outside your bubble</h1>
         </div>
-        <div class="banner-art">
-          <img src="./assets/banners/banner_screener.jpg" alt="Kawaii discovery banner" />
-        </div>
+        <div class="room-frame room-frame-sm"><img class="room-sticker" src="./assets/stickers/discovery/gift_discovery.png" alt="" /></div>
       </div>
 
-      <!-- BLOCK 1: Outside Your Bubble -->
-      <div class="section-head">
-        <div class="section-title-wrap">
-          <img class="section-sticker" src="./assets/stickers/discovery/gift_discovery.png" alt="" />
-          <div>
-            <div class="section-title">1. Fresh Non-AI Ideas You Don't Own</div>
-            <div class="section-subtitle">Tap any card to open its live chart & plain-English story</div>
-            <div style="margin-top:5px;"><span class="news-time-pill" id="nonAiStamp">🗓️ Updating 2×/week...</span></div>
-          </div>
-        </div>
-      </div>
-      <div id="discoveryGrid" class="grid-3"></div>
+      <div class="room-head"><h2>Fresh ideas</h2><span class="jp">あたらしい</span><span class="rule"></span></div>
+      <p class="room-stamp" id="nonAiStamp">Updating 2×/week…</p>
+      <div id="discoveryGrid" class="room-tgrid"></div>
 
-      <!-- BLOCK 2: Big Drop Watch (Mini Mountain + Mini RSI Gauge!) -->
-      <div class="section-head">
-        <div class="section-title-wrap">
-          <img class="section-sticker" src="./assets/stickers/indicators/quality_dip.png" alt="" />
-          <div>
-            <div class="section-title">2. Big Drop Watch (Mountain & Thermometer)</div>
-            <div class="section-subtitle">See how far down the mountain ⛰️ each one dropped · tap for details</div>
-          </div>
-        </div>
-      </div>
-      <div id="dipGrid" class="grid-3"></div>
+      <div class="room-head"><h2>Big drops</h2><span class="jp">ねさがり</span><span class="rule"></span></div>
+      <div id="dipGrid" class="room-tgrid"></div>
 
-      <!-- BLOCK 3: 5 Steady Creators -->
-      <div class="section-head">
-        <div class="section-title-wrap">
-          <img class="section-sticker" src="./assets/stickers/mascots/bear_desk.png" alt="" />
-          <div>
-            <div class="section-title">3. 5 Calm YouTubers Radar</div>
-            <div class="section-subtitle">Professor G + 4 clear, hype-free voices · real latest YouTube videos</div>
-            <div style="margin-top:5px;"><span class="news-time-pill" id="ytStamp">🗓️ Checking YouTube...</span></div>
-          </div>
-        </div>
-      </div>
+      <div class="room-head"><h2>Calm voices</h2><span class="jp">どうが</span><span class="rule"></span></div>
+      <p class="room-stamp" id="ytStamp">Checking YouTube…</p>
       <div id="creatorTabs" class="creator-tabs"></div>
       <div id="creatorSpotlight"></div>
     </section>
 
     <!-- ==================== TAB 3: SCREENER (MINIMAL VISUAL CARDS!) ==================== -->
     <section id="tab-screener" class="tab-panel">
-      <div class="section-banner">
-        <div class="banner-copy">
-          <div class="banner-kicker">🔎 Screener · 30 ETFs + 30 Stocks</div>
-          <h1>Scan by picture — tap for words & live chart</h1>
-          <p>Every card shows its sticker, clear type stamp, mountain dip ⛰️, RSI gauge 🌡️, and mood (😊 Steady · 😐 Watch · 😟 Careful).</p>
+      <div class="room-mini">
+        <div class="room-mini-txt">
+          <span class="room-chip">さがす · Screener</span>
+          <h1>30 ETFs &amp; 30 stocks</h1>
         </div>
-        <div class="banner-art">
-          <img src="./assets/banners/banner_screener.jpg" alt="Kawaii screener banner" />
-        </div>
+        <div class="room-frame room-frame-sm"><img class="room-sticker" src="./assets/stickers/mascots/girl_magnifier.png" alt="" /></div>
       </div>
 
       <div class="screener-toolbar">
@@ -173,20 +140,17 @@
 
       <div id="themeFilterStrip" class="filter-strip"></div>
       <div id="screenerResultCount" class="section-subtitle" style="margin-bottom: 10px;"></div>
-      <div id="tickerGrid" class="ticker-grid-3"></div>
+      <div id="tickerGrid" class="room-tgrid"></div>
     </section>
 
     <!-- ==================== TAB 4: COMPARE ==================== -->
     <section id="tab-compare" class="tab-panel">
-      <div class="section-banner">
-        <div class="banner-copy">
-          <div class="banner-kicker">⚖️ Compare · Look-Alikes Side by Side</div>
-          <h1>Compare 2 to 4 ETFs or Stocks</h1>
-          <p>Tap a preset pair (like VOO vs. RSP or SCHD vs. JEPI) or pick your own.</p>
+      <div class="room-mini">
+        <div class="room-mini-txt">
+          <span class="room-chip">くらべる · Compare</span>
+          <h1>Side by side</h1>
         </div>
-        <div class="banner-art">
-          <img src="./assets/banners/banner_compare.jpg" alt="Kawaii compare scale banner" />
-        </div>
+        <div class="room-frame room-frame-sm"><img class="room-sticker" src="./assets/stickers/mascots/golden_scale.png" alt="" /></div>
       </div>
 
       <div id="comparePresets" class="preset-strip"></div>
@@ -197,40 +161,22 @@
 
     <!-- ==================== TAB 5: DATA LAB ==================== -->
     <section id="tab-datalab" class="tab-panel">
-      <div class="section-banner">
-        <div class="banner-copy">
-          <div class="banner-kicker">📊 Data Lab · Numbers, Balance & Live Feed</div>
-          <h1>Portfolio Rebalance & Full Pro Table</h1>
-          <p>Check your 3 / 4 / 5-account percentages, test What-If scenarios, sort all 60 tickers, and verify live RSS news.</p>
+      <div class="room-mini">
+        <div class="room-mini-txt">
+          <span class="room-chip">データ · Data Lab</span>
+          <h1>Your numbers</h1>
         </div>
-        <div class="banner-art">
-          <img src="./assets/banners/banner_datalab.jpg" alt="Kawaii sakura garden banner" />
-        </div>
+        <div class="room-frame room-frame-sm"><img class="room-sticker" src="./assets/stickers/mascots/bear_baskets.png" alt="" /></div>
       </div>
 
-      <div class="card" style="margin-bottom: 18px;">
-        <div class="section-head" style="margin-top: 0;">
-          <div class="section-title-wrap">
-            <img class="section-sticker" src="./assets/stickers/mascots/bear_baskets.png" alt="" />
-            <div>
-              <div class="section-title">1. Portfolio Balance & What-If Simulator (Dec 3, 2026)</div>
-              <div class="section-subtitle">Always shows the exact account denominator</div>
-            </div>
-          </div>
-        </div>
+      <div class="room-head"><h2>Balance</h2><span class="jp">バランス</span><span class="rule"></span></div>
+      <div class="room-card" style="margin-bottom: 8px;">
         <div id="denomBar" class="denom-bar"></div>
         <div id="whatIfBar" class="whatif-btns"></div>
         <div id="portfolioVisualBox" class="grid-2"></div>
       </div>
 
-      <div class="section-head">
-        <div class="section-title-wrap">
-          <img class="section-sticker" src="./assets/stickers/indicators/candlesticks.png" alt="" />
-          <div>
-            <div class="section-title">2. Full Sortable Pro Table (60 Tickers)</div>
-            <div class="section-subtitle">Click header to sort · click row for live chart & story</div>
-          </div>
-        </div>
+      <div class="room-head room-head-tools"><h2>All 60</h2><span class="jp">いちらん</span><span class="rule"></span>
         <div class="segmented" id="tableFilterSeg">
           <button class="seg-btn active" data-ttype="ALL">All (60)</button>
           <button class="seg-btn" data-ttype="ETF">ETFs (30)</button>
@@ -257,16 +203,9 @@
         </table>
       </div>
 
-      <div class="section-head">
-        <div class="section-title-wrap">
-          <img class="section-sticker" src="./assets/stickers/mascots/shiba_uptrend.png" alt="" />
-          <div>
-            <div class="section-title">3. Live Source Check (Yahoo Finance RSS)</div>
-            <div class="section-subtitle">Always verify important numbers in Robinhood before placing a trade</div>
-          </div>
-        </div>
-      </div>
-      <div id="liveRssBox" class="card"></div>
+      <div class="room-head"><h2>Sources</h2><span class="jp">ソース</span><span class="rule"></span></div>
+      <div id="liveRssBox" class="room-card"></div>
+      <p class="room-stamp" style="margin-top:10px;">Always double-check numbers in Robinhood before you trade.</p>
     </section>
   </main>
 
