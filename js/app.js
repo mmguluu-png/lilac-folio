@@ -807,21 +807,38 @@
     renderThemes();
     const discEl = document.getElementById('discoveryGrid');
     const nonAiStamp = document.getElementById('nonAiStamp');
-    const liveIdeas = LIVE.freshNonAiIdeas && Array.isArray(LIVE.freshNonAiIdeas.items) && LIVE.freshNonAiIdeas.items.length
-      ? LIVE.freshNonAiIdeas
-      : null;
-
+    // Movers this week: the 6 biggest 5-trading-day moves (up or down) among the app's tickers.
+    const themeOf = {};
+    (window.LILAC_THEMES || []).forEach((t) => [t.basket, ...t.picks].forEach((s) => { themeOf[s] = t.name; }));
+    const movers = Object.keys(ITEM_MAP).map((s) => {
+      const c = QUOTES[s] && QUOTES[s].bars && QUOTES[s].bars.c;
+      if (!c || c.length < 7 || !c[c.length - 6]) return null;
+      return { s, w: (c[c.length - 1] / c[c.length - 6] - 1) * 100 };
+    }).filter(Boolean).sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).slice(0, 6);
     if (nonAiStamp) {
-      nonAiStamp.textContent = liveIdeas
-        ? `Updated ${liveIdeas.updatedDatePT} · next batch ${liveIdeas.nextDatePT}`
-        : `Updated ${LIVE.refreshedShortPT || getShortStampPT()} · new ideas Mon & Thu`;
+      nonAiStamp.textContent = `Biggest 5-day moves among the app's ${Object.keys(ITEM_MAP).length} · updated ${LIVE.refreshedShortPT || getShortStampPT()}`;
     }
-
-    const ideaList = liveIdeas ? liveIdeas.items : (RESEARCH.outsideBubble || []);
     if (discEl) {
-      discEl.innerHTML = ideaList.map((d) => {
-        const it = ITEM_MAP[d.symbol];
-        return it ? buildMinimalVisualCard(it, d.sticker) : '';
+      discEl.className = 'room-movers';
+      discEl.innerHTML = movers.map((m) => {
+        const it = ITEM_MAP[m.s] || {};
+        const q = QUOTES[m.s] || {};
+        const tag = themeOf[m.s] || it.role || '';
+        const notes = [
+          q.rsi14 != null ? `RSI ${Number(q.rsi14).toFixed(0)}` : '',
+          q.drawdownPct != null ? (q.drawdownPct > -3 ? 'near its high' : `${Math.abs(q.drawdownPct).toFixed(0)}% below its high`) : ''
+        ].filter(Boolean).join(' · ');
+        return `
+          <button class="rm-row ${m.w >= 0 ? 'up' : 'down'}" onclick="window.openTickerModal('${m.s}')">
+            <span class="rm-arrow">${m.w >= 0 ? '▲' : '▼'}</span>
+            <span class="rm-id">
+              <b>${m.s}${it.owned ? ' <i class="rf-own">★</i>' : ''}</b>
+              <small>${it.name || ''}</small>
+              <em>${tag ? `<span class="rm-tag">${tag}</span>` : ''}${notes}</em>
+            </span>
+            <span class="rm-spark">${roomSparkSVG(q.sparkline)}</span>
+            <span class="rm-pct"><b>${pctTxt(m.w, 1)}</b><small>5 days</small></span>
+          </button>`;
       }).join('');
     }
 

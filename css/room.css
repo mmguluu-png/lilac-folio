@@ -792,3 +792,35 @@ body.theme-twilight .rf-st { background: var(--lilac-box); }
   .rt-spark svg { width: 58px; }
   .rt-hi { display: none; }
 }
+
+/* ---------- Movers this week ---------- */
+.room-movers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.rm-row {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) 70px auto; align-items: center; gap: 10px;
+  padding: 10px 14px 10px 10px; border-radius: 20px; text-align: left; background: var(--card-bg);
+  box-shadow: 0 0 0 1px var(--border-warm), var(--shadow-room);
+}
+.rm-row:hover { box-shadow: 0 0 0 1.5px var(--gold), var(--shadow-room); }
+.rm-arrow {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 0.72rem;
+  color: #fff; background: var(--mint);
+}
+.rm-row.down .rm-arrow { background: var(--coral); }
+.rm-id { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.rm-id b { font-family: var(--font-display); font-weight: 800; font-size: 1.08rem; color: var(--ink); }
+.rm-id small { font-size: 0.76rem; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-id em { font-style: normal; font-size: 0.72rem; font-weight: 700; color: var(--ink-body); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-tag { color: var(--gold-label); padding: 1px 7px; margin-right: 5px; border-radius: 999px; background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.rm-spark svg { width: 70px; height: 26px; display: block; }
+.rm-pct { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.rm-pct b { font-size: 1.1rem; font-weight: 900; color: var(--mint); }
+.rm-row.down .rm-pct b { color: var(--coral); }
+.rm-pct small { font-size: 0.64rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
+@media (max-width: 760px) {
+  .room-movers { grid-template-columns: 1fr; gap: 8px; }
+}
+@media (max-width: 600px) {
+  .rm-row { grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; padding: 9px 12px 9px 9px; border-radius: 18px; }
+  .rm-arrow { width: 26px; height: 26px; }
+  .rm-spark { display: none; }
+}
