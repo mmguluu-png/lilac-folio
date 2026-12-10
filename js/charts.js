@@ -371,7 +371,7 @@ window.KawaiiChart = (function () {
             <div class="kchart-readout" id="${uid}_readout">
               <span class="kchart-price">${fmtP(lastClose)}</span>
               <span class="kchart-chg ${isUp ? 'pos' : 'neg'}">${isUp ? '+' : ''}${rangeChg.toFixed(2)}% (${cfg.range})</span>
-              <span class="kchart-meta">📅 ${d[d.length - 1]} · RSI ${lastRsiVal != null ? lastRsiVal.toFixed(1) : '—'} · Vol ${fmtVol(v[v.length - 1])}</span>
+              <span class="kchart-meta">${d[d.length - 1]} · RSI ${lastRsiVal != null ? lastRsiVal.toFixed(1) : '—'} · Vol ${fmtVol(v[v.length - 1])}</span>
             </div>
 
             <div class="kchart-controls">
@@ -382,7 +382,7 @@ window.KawaiiChart = (function () {
               <div class="kchart-seg">
                 ${['1M', '3M', '6M', '1Y'].map((r) => `<button class="kbtn ${cfg.range === r ? 'active' : ''}" data-range="${r}">${r}</button>`).join('')}
               </div>
-              ${!opts.isFullscreen ? `<button class="kfs-expand-btn" data-expand="1" title="Open Fullscreen Vertical / Horizontal Chart">⤢ Big View</button>` : ''}
+              ${!opts.isFullscreen ? `<button class="kfs-expand-btn" data-expand="1" title="Open Fullscreen Vertical / Horizontal Chart" aria-label="Big view">⤢</button>` : ''}
             </div>
           </div>
 
@@ -394,17 +394,17 @@ window.KawaiiChart = (function () {
             <button class="kov-pill ${cfg.showRSI ? 'active-pink' : ''}" data-ov="showRSI"><img class="kov-ico" src="./assets/stickers/indicators/rsi_gauge.png" alt="" />RSI</button>
             <div class="kchart-zoom-bar" role="group" aria-label="Zoom and pan chart">
               <button class="kzoom-btn" data-pan="-1" title="Earlier days" ${!canPanLeft ? 'disabled' : ''}>◀</button>
-              <button class="kzoom-btn" data-zoom="out" title="Zoom Out" ${count >= nAll ? 'disabled' : ''}>🔍−</button>
+              <button class="kzoom-btn" data-zoom="out" title="Zoom Out" ${count >= nAll ? 'disabled' : ''}>−</button>
               <button class="kzoom-lvl ${isZoomed ? 'zoomed' : ''}" data-zoom="reset" title="Tap to reset zoom">${zoomLabel}</button>
-              <button class="kzoom-btn kzoom-in" data-zoom="in" title="Zoom In closer" ${count <= MIN_BARS ? 'disabled' : ''}>🔍+</button>
+              <button class="kzoom-btn kzoom-in" data-zoom="in" title="Zoom In closer" ${count <= MIN_BARS ? 'disabled' : ''}>+</button>
               <button class="kzoom-btn" data-pan="1" title="Later days" ${!canPanRight ? 'disabled' : ''}>▶</button>
               ${isZoomed ? `<button class="kzoom-btn" data-zoom="reset" title="Reset view">↺</button>` : ''}
             </div>
-            <button class="kov-pill active-gold" data-guide="1"><img class="kov-ico" src="./assets/stickers/mascots/bear_desk.png" alt="" />📖 Guide</button>
+            <button class="kov-pill active-gold" data-guide="1"><img class="kov-ico" src="./assets/stickers/mascots/bear_desk.png" alt="" />Guide</button>
           </div>
 
           <div class="kchart-svg-wrap" style="position:relative;">
-            ${!opts.isFullscreen ? `<span class="kchart-tap-badge" data-expand="1">⤢ Tap chart to zoom</span>` : ''}
+            ${!opts.isFullscreen ? `<span class="kchart-tap-badge" data-expand="1" title="Big view">⤢</span>` : ''}
             <svg class="kchart-svg" viewBox="0 0 ${W} ${TOTAL_H}" preserveAspectRatio="xMidYMid meet">
               ${gridSvg}
               ${bbSvg}
@@ -422,7 +422,7 @@ window.KawaiiChart = (function () {
               <rect id="${uid}_hit" x="${PAD_L}" y="${PAD_T}" width="${plotW}" height="${TOTAL_H - PAD_T - PAD_B}" fill="transparent" style="cursor:crosshair;" />
             </svg>
           </div>
-          <div class="kchart-hint">${!opts.isFullscreen ? '👆 Tap chart for Big View · Tap <strong>🔍+</strong> to zoom in closer!' : '👆 Slide 1 finger to inspect · Pinch or tap <strong>🔍+ / ◀ ▶</strong> to Zoom & Pan!'}</div>
+          ${opts.isFullscreen ? '<div class="kchart-hint">Slide a finger to inspect · pinch or tap + / ◀ ▶ to zoom</div>' : ''}
         </div>
       `;
 
