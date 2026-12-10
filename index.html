@@ -13,9 +13,10 @@
   <link rel="apple-touch-icon" href="./assets/stickers/mascots/girl_magnifier.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Nunito:wght@600;700;800&family=Quicksand:wght@700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Nunito:wght@600;700;800&family=Quicksand:wght@700;800&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="./css/styles.css?v=23" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Nunito:wght@600;700;800&family=Quicksand:wght@700;800&family=Shippori+Mincho:wght@600;800&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Nunito:wght@600;700;800&family=Quicksand:wght@700;800&family=Shippori+Mincho:wght@600;800&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="./css/styles.css?v=25" />
+  <link rel="stylesheet" href="./css/room.css?v=25" />
 </head>
 <body>
   <div class="awning-trim" aria-hidden="true"></div>
@@ -27,7 +28,7 @@
         <img class="brand-avatar" src="./assets/stickers/mascots/girl_magnifier.png" alt="Lilac Folio" />
         <div>
           <div class="brand-title">Lilac Folio</div>
-          <div class="brand-sub">Visual · Calm · Tap for Details</div>
+          <div class="brand-sub">ライラック · my folio</div>
         </div>
       </div>
 
@@ -69,60 +70,23 @@
 
   <main class="app-main">
     <!-- ==================== TAB 1: TODAY (MAX 3 CLEAN BLOCKS!) ==================== -->
-    <section id="tab-today" class="tab-panel active">
-      <div class="section-banner">
-        <div class="banner-copy">
-          <div class="banner-kicker">☀️ Today · Visual First</div>
-          <h1>See the market in 10 seconds</h1>
-          <p>Live motion weather · 3 quick stories · your charts.</p>
-          <div style="margin-top:8px;"><span class="news-time-pill" id="todayLiveStamp">🕒 Live...</span></div>
-        </div>
-        <div class="banner-art">
-          <img src="./assets/banners/banner_today.jpg" alt="Kawaii finance mascots" />
-        </div>
-      </div>
-
-      <!-- LIVE MOTION GRAPHICS STAGE (Updates automatically with morning & afternoon data!) -->
+    <section id="tab-today" class="tab-panel active room-today">
+      <!-- Hero: the market at a glance (filled by renderMotionStage) -->
       <div id="motionWeatherStage"></div>
-      <div id="liveTickerTape" class="ticker-tape-wrap"></div>
 
-      <!-- BLOCK 1: Minimal Visual Weather -->
-      <div class="section-head">
-        <div class="section-title-wrap">
-          <img class="section-sticker" src="./assets/stickers/indicators/vix_weather.png" alt="" />
-          <div>
-            <div class="section-title">1. Market Weather</div>
-            <div class="section-subtitle">Tap any tile for a 1-line explanation</div>
-          </div>
-        </div>
-      </div>
-      <div id="macroGrid" class="weather-grid"></div>
+      <div class="room-head"><h2>Your 20</h2><span class="jp">ほゆう</span><span class="rule"></span></div>
+      <div id="liveTickerTape" class="room-rail"></div>
 
-      <!-- BLOCK 2: Instagram-Story Swipeable Carousel (1 story at a time!) -->
-      <div class="section-head">
-        <div class="section-title-wrap">
-          <img class="section-sticker" src="./assets/stickers/mascots/cat_detective.png" alt="" />
-          <div>
-            <div class="section-title">2. Today's 3 Stories</div>
-            <div class="section-subtitle">Swipe or tap arrows — one story at a time!</div>
-          </div>
-        </div>
-      </div>
+      <div class="room-head"><h2>Market weather</h2><span class="jp">てんき</span><span class="rule"></span></div>
+      <div id="macroGrid" class="room-weather"></div>
+
+      <div class="room-head"><h2>Today's stories</h2><span class="jp">ニュース</span><span class="rule"></span></div>
       <div id="storyCarousel"></div>
 
-      <!-- BLOCK 3: My Robinhood Live Charts -->
-      <div class="section-head">
-        <div class="section-title-wrap">
-          <img class="section-sticker" src="./assets/stickers/indicators/candlesticks.png" alt="" />
-          <div>
-            <div class="section-title">3. My Robinhood Live Charts</div>
-            <div class="section-subtitle">S&P 500 + your ETFs & stocks · tap 📖 Chart Guide anytime</div>
-          </div>
-        </div>
-      </div>
-      <div class="card" style="padding:18px 20px;">
-        <div id="homeChartTabs" class="creator-tabs" style="margin-bottom:10px;"></div>
-        <div id="homeChartHeader" style="margin-bottom:10px;"></div>
+      <div class="room-head"><h2>Your charts</h2><span class="jp">チャート</span><span class="rule"></span></div>
+      <div class="room-card">
+        <div id="homeChartTabs" class="room-chips"></div>
+        <div id="homeChartHeader"></div>
         <div id="homeChartMount"></div>
       </div>
     </section>
@@ -346,9 +310,9 @@
     <span id="toastText">Saved!</span>
   </div>
 
-  <script src="./data/live_market.js?v=23"></script>
-  <script src="./data/curated_research.js?v=23"></script>
-  <script src="./js/charts.js?v=23"></script>
-  <script src="./js/app.js?v=23"></script>
+  <script src="./data/live_market.js?v=25"></script>
+  <script src="./data/curated_research.js?v=25"></script>
+  <script src="./js/charts.js?v=25"></script>
+  <script src="./js/app.js?v=25"></script>
 </body>
 </html>

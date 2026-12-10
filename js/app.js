@@ -399,65 +399,47 @@
           </svg>
         `;
 
+    // v25 "room" hero: the market at a glance — one mood word, one big number, two rings.
+    const spxPrice = spx && spx.price != null ? Number(spx.price).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '—';
+    const vixTone = vixVal < 18 ? 'mint' : vixVal < 25 ? 'gold' : 'coral';
+    const vixFill = Math.round(((vixClamped - 10) / 30) * 100);
     if (stageEl) {
       stageEl.innerHTML = `
-        <div class="motion-stage motion-${skyMode}">
+        <div class="room-hero sky-${skyMode}">
           ${skyArtSvg}
-          <div class="motion-stage-top">
-            <div class="motion-hero-left">
-              <img class="motion-mascot" src="${skyMascot}" alt="${skyTitle}" />
-              <div>
-                <div class="motion-title">${skyTitle}</div>
-                <span class="news-time-pill">🕒 Live · ${getShortStampPT()}</span>
-              </div>
-            </div>
-            <div class="motion-spx-pill ${spxPct >= 0 ? 'pos' : 'neg'}">
-              <span class="motion-pulse-dot ${spxPct >= 0 ? 'dot-mint' : 'dot-coral'}"></span>
-              S&P 500 ${fmtPct(spxPct)}
-            </div>
+          <div class="room-hero-txt">
+            <span class="room-chip">きょう · Today</span>
+            <h1>${skyTitle}</h1>
+            <button class="room-spx" data-goto-chart="^GSPC">
+              <span class="lbl">S&amp;P 500</span>
+              <b>${spxPrice}</b>
+              <span class="${spxPct >= 0 ? 'pos' : 'neg'}">${fmtPct(spxPct)}</span>
+            </button>
           </div>
-
-          <div class="motion-dials">
-            <!-- Dial 1: Animated S&P 500 Pulse Wave -->
-            <div class="motion-dial-card" onclick="document.querySelector('[data-hcs=\\'^GSPC\\']')?.click();document.getElementById('homeChartMount')?.scrollIntoView({behavior:'smooth'});">
-              <svg width="86" height="44" viewBox="0 0 86 44" aria-hidden="true">
-                <path class="motion-ekg-line" d="${spxPct >= 0 ? 'M4,34 L18,30 L30,33 L44,18 L58,22 L72,10 L82,8' : 'M4,12 L18,16 L30,13 L44,26 L58,22 L72,34 L82,36'}" fill="none" stroke="${spxPct >= 0 ? '#24946c' : '#d4586a'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-                <circle class="motion-halo" cx="82" cy="${spxPct >= 0 ? 8 : 36}" r="6" fill="${spxPct >= 0 ? '#24946c' : '#d4586a'}" opacity="0.28" />
-                <circle cx="82" cy="${spxPct >= 0 ? 8 : 36}" r="3.4" fill="${spxPct >= 0 ? '#24946c' : '#d4586a'}" />
-              </svg>
-              <div class="motion-dial-val ${spxPct >= 0 ? 'pos' : 'neg'}">${fmtPct(spxPct)}</div>
-              <div class="motion-dial-lbl">S&P Wave</div>
-            </div>
-
-            <!-- Dial 2: Animated VIX Weather Speedometer -->
-            <div class="motion-dial-card" onclick="document.querySelector('[data-macro=\\'vix\\']')?.click();">
-              <svg width="86" height="48" viewBox="0 0 86 48" aria-hidden="true">
-                <path d="M11,42 A32,32 0 0,1 32,12" fill="none" stroke="#8ad8b8" stroke-width="7" stroke-linecap="round" />
-                <path d="M35,11 A32,32 0 0,1 55,12" fill="none" stroke="#f0d38c" stroke-width="7" stroke-linecap="round" />
-                <path d="M58,14 A32,32 0 0,1 75,42" fill="none" stroke="#f095a6" stroke-width="7" stroke-linecap="round" />
-                <g class="vix-needle-swing" style="--target-deg:${vixDeg.toFixed(1)}deg; transform-origin: 43px 42px;">
-                  <line x1="43" y1="42" x2="43" y2="15" stroke="#4a372c" stroke-width="2.8" stroke-linecap="round" />
-                </g>
-                <circle cx="43" cy="42" r="4.2" fill="#cfa349" stroke="#4a372c" stroke-width="1.3" />
-              </svg>
-              <div class="motion-dial-val">${vixVal.toFixed(1)} · ${vixMood}</div>
-              <div class="motion-dial-lbl">VIX Gauge</div>
-            </div>
-
-            <!-- Dial 3: Animated Portfolio Green/Red Mood Ring -->
-            <div class="motion-dial-card" onclick="document.getElementById('homeChartTabs')?.scrollIntoView({behavior:'smooth'});">
-              <svg width="64" height="64" viewBox="0 0 64 64" style="width:46px;height:46px;" aria-hidden="true">
-                <circle cx="32" cy="32" r="26" fill="none" stroke="#f4c2cb" stroke-width="7" />
-                <circle class="motion-ring-arc" cx="32" cy="32" r="26" fill="none" stroke="#5ec79d" stroke-width="7" stroke-linecap="round"
-                  stroke-dasharray="${ringC}" stroke-dashoffset="${(ringC - Number(greenDash)).toFixed(1)}" transform="rotate(-90 32 32)" />
-                <text x="32" y="36" text-anchor="middle" font-size="13" font-family="JetBrains Mono, monospace" font-weight="800" fill="var(--ink)">${greenCnt}/${totalCnt}</text>
-              </svg>
-              <div class="motion-dial-val">${Math.round(greenRatio * 100)}% Green</div>
-              <div class="motion-dial-lbl">My 20 Mood</div>
-            </div>
-          </div>
+          <div class="room-frame"><img class="room-sticker" src="${skyMascot}" alt="" /></div>
+        </div>
+        <div class="room-slip">
+          <button class="room-stat" data-open-macro="vix">
+            <span class="room-ring tone-${vixTone}" style="--fill:${vixFill}"><b>${vixVal.toFixed(0)}</b></span>
+            <span class="room-stat-txt"><b>${vixMood}</b><small>VIX gauge</small></span>
+          </button>
+          <span class="room-slip-div"></span>
+          <button class="room-stat" data-goto-rail>
+            <span class="room-ring tone-mint" style="--fill:${Math.round(greenRatio * 100)}"><b>${greenCnt}</b></span>
+            <span class="room-stat-txt"><b>${greenCnt}/${totalCnt} up</b><small>your 20</small></span>
+          </button>
         </div>
       `;
+      const spxBtn = stageEl.querySelector('[data-goto-chart]');
+      if (spxBtn) spxBtn.onclick = () => {
+        state.homeChartSym = '^GSPC';
+        renderHomeChartStudio();
+        document.getElementById('homeChartTabs')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      const vixBtn = stageEl.querySelector('[data-open-macro]');
+      if (vixBtn) vixBtn.onclick = () => document.querySelector('[data-macro="vix"]')?.click();
+      const railBtn = stageEl.querySelector('[data-goto-rail]');
+      if (railBtn) railBtn.onclick = () => tapeEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     if (tapeEl) {
@@ -466,11 +448,9 @@
         .map((s) => {
           const q = QUOTES[s];
           const up = q.dayPct >= 0;
-          return `<button class="tape-chip" onclick="window.openTickerModal('${s}')"><span class="tape-dot ${up ? 'dot-mint' : 'dot-coral'}"></span><strong>${s}</strong> <span class="${up ? 'pos' : 'neg'}">${fmtPct(q.dayPct)}</span></button>`;
+          return `<button class="room-tk ${up ? 'up' : 'down'}" onclick="window.openTickerModal('${s}')"><b>${s}</b><span class="${up ? 'pos' : 'neg'}">${fmtPct(q.dayPct)}</span></button>`;
         }).join('');
-      tapeEl.innerHTML = chips
-        ? `<div class="ticker-tape-track">${chips}${chips}</div>`
-        : '';
+      tapeEl.innerHTML = chips;
     }
   }
 
@@ -479,21 +459,19 @@
     renderMotionStage();
     // BLOCK 1: Ultra-Minimal Visual Weather (tap any card for 1-line meaning!)
     const macroEl = document.getElementById('macroGrid');
-    const weatherMood = { mint: '😊', amber: '😐', coral: '😟', lilac: '😐' };
-    macroEl.innerHTML = RESEARCH.macroWeather.map((m) => {
+    // The S&P 500 already sits big in the hero, so the weather tiles skip it.
+    macroEl.innerHTML = RESEARCH.macroWeather.filter((m) => m.id !== 'sp500').map((m) => {
       const q = m.quoteKey ? QUOTES[m.quoteKey] : null;
       const val = q ? (m.id === 'tnx' ? `${q.price.toFixed(2)}%` : q.price.toLocaleString('en-US', { maximumFractionDigits: 2 })) : m.fallbackVal;
-      const emo = weatherMood[m.statusTone] || '😐';
       return `
-        <div class="macro-card weather-tap-card" data-macro="${m.id}">
-          <div class="macro-top">
-            <img src="${m.sticker}" alt="" />
-            <span style="font-size:1.35rem;">${emo}</span>
-          </div>
-          <div class="macro-label">${m.label}</div>
-          <div class="macro-value">${val}</div>
-          <div style="font-size:0.75rem;color:var(--ink-muted);font-weight:800;">Tap to read →</div>
-        </div>
+        <button class="room-w tone-${m.statusTone || 'lilac'}" data-macro="${m.id}" title="${m.status || ''}">
+          <img src="${m.sticker}" alt="" />
+          <span class="room-w-txt">
+            <small>${m.label}</small>
+            <b>${val}</b>
+          </span>
+          <span class="room-w-dot" aria-hidden="true"></span>
+        </button>
       `;
     }).join('');
 
@@ -554,63 +532,56 @@
     const idx = ((state.storyIdx % stories.length) + stories.length) % stories.length;
     const n = stories[idx];
 
+    // v25 calm story card: headline + picture + one "so what" line; everything else tucked under "More".
+    const stripTime = (s) => String(s || '').replace(/\s*\([^)]*\bPT\)\s*/g, '').trim();
+    const soWhat = Array.isArray(n.soWhat) ? n.soWhat : [];
+    const firstSo = soWhat[0];
+    const restSo = soWhat.slice(1);
+    const hasMore = restSo.length || n.remember || (n.visualBar && n.visualBar.math) || n.sourceUrl;
+
     wrap.innerHTML = `
-      <div class="story-carousel-wrap" id="storySwipeArea">
-        <div class="story-progress">
-          ${stories.map((_, i) => `<div class="story-seg ${i === idx ? 'active' : ''}" data-sidx="${i}"></div>`).join('')}
+      <article class="room-story" id="storySwipeArea">
+        <div class="room-story-top">
+          <img class="room-story-st room-sticker" src="${n.sticker}" alt="" />
+          <div class="room-dots" role="tablist" aria-label="Stories">
+            ${stories.map((_, i) => `<button class="room-dot ${i === idx ? 'on' : ''}" data-sidx="${i}" aria-label="Story ${i + 1}"></button>`).join('')}
+          </div>
+          <div class="room-arrows">
+            <button class="room-arrow" id="storyPrev" aria-label="Previous story">‹</button>
+            <button class="room-arrow" id="storyNext" aria-label="Next story">›</button>
+          </div>
         </div>
 
-        <article class="story-card">
-          <div class="story-header">
-            <img class="story-sticker" src="${n.sticker}" alt="" />
-            <div style="min-width:0;flex:1;">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
-                <span class="pill pill-lilac" style="margin:0;">${n.category} · ${idx + 1} / ${stories.length}</span>
-                <span class="news-time-pill">🕒 ${n.publishedAtPT || n.date || LIVE.refreshedAtPT || getShortStampPT()}</span>
+        <h3 class="room-story-h">${n.headline}</h3>
+
+        ${n.visualBar && n.visualBar.rows ? `
+          <div class="room-bars">
+            ${n.visualBar.caption ? `<div class="room-bars-cap">${stripTime(n.visualBar.caption)}</div>` : ''}
+            ${n.visualBar.rows.map((r) => `
+              <div class="room-bar">
+                <span class="nm">${r.name}</span>
+                <span class="tr"><span class="fl ${r.tone}" style="width:${Math.max(4, r.pct)}%"></span></span>
+                <span class="vl">${r.val}</span>
               </div>
-              <h3 class="story-title">${n.headline}</h3>
-            </div>
+            `).join('')}
           </div>
+        ` : ''}
 
-          ${n.visualBar ? `
-            <div class="visual-bar-box">
-              <div class="visual-bar-caption">${n.visualBar.caption}</div>
-              ${n.visualBar.rows.map((r) => `
-                <div class="vbar-row">
-                  <div class="vbar-name">${r.name}</div>
-                  <div class="vbar-track"><div class="vbar-fill ${r.tone}" style="width:${r.pct}%"></div></div>
-                  <div class="vbar-val">${r.val}</div>
-                </div>
-              `).join('')}
-              <div class="vbar-math">${n.visualBar.math}</div>
+        ${firstSo ? `<p class="room-so"><span class="room-so-k">So what?</span> ${firstSo.text}</p>` : ''}
+
+        ${hasMore ? `
+          <details class="room-more">
+            <summary>More</summary>
+            ${restSo.map((s) => `<p class="room-so">${s.text}</p>`).join('')}
+            ${n.remember ? `<div class="room-note">${n.remember}</div>` : ''}
+            ${n.visualBar && n.visualBar.math ? `<p class="room-fine">${n.visualBar.math}</p>` : ''}
+            <div class="room-more-foot">
+              <span class="room-tks">${(n.relatedTickers || []).slice(0, 4).map((sym) => `<button class="room-tk-mini" onclick="window.openTickerModal('${sym}')">${sym}</button>`).join('')}</span>
+              ${n.sourceUrl ? `<a href="${n.sourceUrl}" target="_blank" rel="noopener">Source ↗</a>` : ''}
             </div>
-          ` : ''}
-
-          <div class="sowhat-box">
-            <div class="sowhat-label">So what?</div>
-            <div class="sowhat-list">
-              ${n.soWhat.map((s) => `<div class="sowhat-item"><span class="pill pill-${s.tone}">${s.pill}</span>${s.text}</div>`).join('')}
-            </div>
-          </div>
-
-          <div class="remember-box">
-            💡 <strong>Easy way to remember:</strong> ${n.remember}
-          </div>
-
-          <div class="story-footer">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${n.relatedTickers.slice(0, 4).map((sym) => `<button class="badge badge-sky" onclick="window.openTickerModal('${sym}')">${sym} →</button>`).join('')}
-            </div>
-            <a href="${n.sourceUrl}" target="_blank" rel="noopener">📎 ${n.sourceName} ↗</a>
-          </div>
-        </article>
-
-        <div class="story-nav-bar">
-          <button class="story-arrow-btn" id="storyPrev">← Prev Story</button>
-          <span style="font-size:0.84rem;font-weight:800;color:var(--ink-soft);">Story ${idx + 1} of ${stories.length}</span>
-          <button class="story-arrow-btn" id="storyNext">Next Story →</button>
-        </div>
-      </div>
+          </details>
+        ` : ''}
+      </article>
     `;
 
     wrap.querySelectorAll('[data-sidx]').forEach((seg) => {
@@ -797,16 +768,15 @@
     const mountEl = document.getElementById('homeChartMount');
     if (!tabsEl || !mountEl || !window.KawaiiChart) return;
 
-    tabsEl.innerHTML = HOME_CHART_GROUPS.map((grp) => `
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;margin-bottom:6px;">
-        <span style="font-size:0.78rem;font-weight:800;color:var(--gold-label);margin-right:2px;">${grp.label}</span>
-        ${grp.items.map((p) => `
-          <button class="creator-chip ${state.homeChartSym === p.sym ? 'active' : ''}" data-hcs="${p.sym}" style="padding:5px 12px;font-size:0.82rem;">
-            ${p.label}
-          </button>
-        `).join('')}
-      </div>
+    const keepScroll = tabsEl.scrollLeft;
+    const shortGroup = ['Market', 'ETFs', 'Stocks'];
+    tabsEl.innerHTML = HOME_CHART_GROUPS.map((grp, gi) => `
+      <span class="room-chip-grp">${shortGroup[gi] || ''}</span>
+      ${grp.items.map((p) => `
+        <button class="room-chip-btn ${state.homeChartSym === p.sym ? 'on' : ''}" data-hcs="${p.sym}">${p.label}</button>
+      `).join('')}
     `).join('');
+    tabsEl.scrollLeft = keepScroll;
 
     tabsEl.querySelectorAll('[data-hcs]').forEach((b) => {
       b.onclick = () => {
@@ -819,30 +789,19 @@
     const it = ITEM_MAP[sym];
     const q = QUOTES[sym];
 
-    if (it) {
-      hdrEl.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <img src="${it.sticker}" style="width:42px;height:42px;object-fit:contain;" alt="" />
-            <div>
-              <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem;">${it.symbol} · <span style="font-weight:700;color:var(--ink-soft);font-size:0.94rem;">${it.name}</span></div>
-            </div>
-            ${roleStampHTML(it.symbol, it.role)}
-          </div>
-          <button class="badge badge-lilac" onclick="window.openTickerModal('${it.symbol}')" style="padding:6px 12px;">Open Full Study Card →</button>
-        </div>
-        <div style="margin-top:10px;">${buildTodayPulseHTML(sym, q)}</div>
-      `;
-    } else {
-      hdrEl.innerHTML = `
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <img src="./assets/stickers/indicators/candlesticks.png" style="width:38px;height:38px;object-fit:contain;" alt="" />
-          <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem;">S&P 500 Index (^GSPC)</div>
-          <div class="role-stamp role-foundation">🏛️ Broad U.S. Market Benchmark</div>
-        </div>
-        <div style="margin-top:10px;">${buildTodayPulseHTML(sym, q)}</div>
-      `;
-    }
+    const curatedPulse = (LIVE.aiDailyPulse && LIVE.aiDailyPulse[sym]) || (RESEARCH.todayPulse && RESEARCH.todayPulse[sym]) || null;
+    const pulseLine = curatedPulse && curatedPulse.why ? `<p class="room-pulse">${curatedPulse.why}</p>` : '';
+    const headSticker = it ? it.sticker : './assets/stickers/indicators/candlesticks.png';
+    const headSym = it ? it.symbol : 'S&amp;P 500';
+    const headName = it ? it.name : 'Whole U.S. market';
+    hdrEl.innerHTML = `
+      <div class="room-ch-head">
+        <img class="room-sticker" src="${headSticker}" alt="" />
+        <div class="room-ch-name"><b>${headSym}</b><small>${headName}</small></div>
+        ${it ? `<button class="room-link" onclick="window.openTickerModal('${it.symbol}')">Details ›</button>` : ''}
+      </div>
+      ${pulseLine}
+    `;
 
     window.KawaiiChart.mount(mountEl, q, { defaultMode: 'candles', defaultRange: '6M' });
   }
