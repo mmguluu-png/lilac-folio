@@ -818,37 +818,60 @@
     if (nonAiStamp) {
       nonAiStamp.textContent = `Biggest 5-day moves among the app's ${Object.keys(ITEM_MAP).length} · updated ${LIVE.refreshedShortPT || getShortStampPT()}`;
     }
+    // One row style for both live lists. `notes` = the small grey line, `big`/`bigLbl` = the number on the right.
+    const liveRowHTML = (s, up, notes, big, bigLbl) => {
+      const it = ITEM_MAP[s] || {};
+      const q = QUOTES[s] || {};
+      const tag = themeOf[s] || it.role || '';
+      return `
+        <button class="rm-row ${up ? 'up' : 'down'}" onclick="window.openTickerModal('${s}')">
+          <span class="rm-arrow">${up ? '▲' : '▼'}</span>
+          <span class="rm-id">
+            <b>${s}${it.owned ? ' <i class="rf-own">★</i>' : ''}</b>
+            <small>${it.name || ''}</small>
+            <em>${tag ? `<span class="rm-tag">${tag}</span>` : ''}${notes}</em>
+          </span>
+          <span class="rm-spark">${roomSparkSVG(q.sparkline)}</span>
+          <span class="rm-pct"><b>${big}</b><small>${bigLbl}</small></span>
+        </button>`;
+    };
     if (discEl) {
       discEl.className = 'room-movers';
       discEl.innerHTML = movers.map((m) => {
-        const it = ITEM_MAP[m.s] || {};
         const q = QUOTES[m.s] || {};
-        const tag = themeOf[m.s] || it.role || '';
         const notes = [
           q.rsi14 != null ? `RSI ${Number(q.rsi14).toFixed(0)}` : '',
           q.drawdownPct != null ? (q.drawdownPct > -3 ? 'near its high' : `${Math.abs(q.drawdownPct).toFixed(0)}% below its high`) : ''
         ].filter(Boolean).join(' · ');
-        return `
-          <button class="rm-row ${m.w >= 0 ? 'up' : 'down'}" onclick="window.openTickerModal('${m.s}')">
-            <span class="rm-arrow">${m.w >= 0 ? '▲' : '▼'}</span>
-            <span class="rm-id">
-              <b>${m.s}${it.owned ? ' <i class="rf-own">★</i>' : ''}</b>
-              <small>${it.name || ''}</small>
-              <em>${tag ? `<span class="rm-tag">${tag}</span>` : ''}${notes}</em>
-            </span>
-            <span class="rm-spark">${roomSparkSVG(q.sparkline)}</span>
-            <span class="rm-pct"><b>${pctTxt(m.w, 1)}</b><small>5 days</small></span>
-          </button>`;
+        return liveRowHTML(m.s, m.w >= 0, notes, pctTxt(m.w, 1), '5 days');
       }).join('');
     }
 
-    const dipSyms = ['SMH', 'NVDA', 'AVGO', 'CEG', 'IONQ', 'CRWV'];
+    // Big drops (live): the 6 furthest below their 52-week high, filtered by Funds / Companies.
     const dipEl = document.getElementById('dipGrid');
+    const dipSeg = document.getElementById('dipSeg');
     if (dipEl) {
-      dipEl.innerHTML = dipSyms.map((sym) => {
-        const it = ITEM_MAP[sym];
-        return it ? buildMinimalVisualCard(it) : '';
+      const mode = state.dipMode || 'funds';
+      const dips = Object.keys(ITEM_MAP)
+        .filter((s) => QUOTES[s] && QUOTES[s].drawdownPct != null)
+        .filter((s) => (mode === 'funds' ? ITEM_MAP[s].type === 'ETF' : ITEM_MAP[s].type !== 'ETF'))
+        .sort((a, b) => QUOTES[a].drawdownPct - QUOTES[b].drawdownPct)
+        .slice(0, 6);
+      dipEl.className = 'room-movers';
+      dipEl.innerHTML = dips.map((s) => {
+        const q = QUOTES[s];
+        const notes = [
+          q.rsi14 != null ? `RSI ${Number(q.rsi14).toFixed(0)}` : '',
+          q.year1Pct != null ? `${pctTxt(q.year1Pct)} in 1 yr` : ''
+        ].filter(Boolean).join(' · ');
+        return liveRowHTML(s, false, notes, pctTxt(q.drawdownPct), 'from high');
       }).join('');
+      if (dipSeg) {
+        dipSeg.querySelectorAll('[data-dip]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.dip === mode);
+          b.onclick = () => { state.dipMode = b.dataset.dip; renderDiscover(); };
+        });
+      }
     }
 
     renderCreators();

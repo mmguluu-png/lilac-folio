@@ -824,3 +824,8 @@ body.theme-twilight .rf-st { background: var(--lilac-box); }
   .rm-arrow { width: 26px; height: 26px; }
   .rm-spark { display: none; }
 }
+
+/* ---------- Big drops (live) ---------- */
+.room-dip-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.room-dip-bar .room-stamp { margin: 0; flex: 1; min-width: 200px; }
+.room-dip-seg { flex: none; }
