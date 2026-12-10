@@ -289,7 +289,7 @@
           <img src="./assets/stickers/mascots/cat_detective.png" style="width:56px;height:56px;object-fit:contain;" />
           <div>
             <h2 style="font-family:var(--font-display);font-size:1.25rem;">Live Data Proof & Auto-Sync Status</h2>
-            <p class="section-subtitle">v24 · Real numbers only · Automatic Phone Sync</p>
+            <p class="section-subtitle">v25 · Real numbers only · Automatic Phone Sync</p>
           </div>
         </div>
         <div class="analyst-story-card">
