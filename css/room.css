@@ -829,3 +829,22 @@ body.theme-twilight .rf-st { background: var(--lilac-box); }
 .room-dip-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .room-dip-bar .room-stamp { margin: 0; flex: 1; min-width: 200px; }
 .room-dip-seg { flex: none; }
+
+/* ---------- Find score ---------- */
+.rf-why { margin: 0 0 10px; border-radius: 18px; background: color-mix(in srgb, var(--lilac) 8%, var(--card-bg)); box-shadow: 0 0 0 1px var(--border-warm); }
+.rf-why summary { display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; list-style: none; font-weight: 800; color: var(--ink); font-size: 0.94rem; }
+.rf-why summary::-webkit-details-marker { display: none; }
+.rf-why summary > span:last-child { display: flex; flex-direction: column; line-height: 1.25; }
+.rf-why summary small { font-size: 0.74rem; font-weight: 700; color: var(--ink-muted); }
+.rf-score {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--gold) calc(var(--fill) * 1%), color-mix(in srgb, var(--lilac) 18%, transparent) 0);
+}
+.rf-score b { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--card-bg); font-size: 0.92rem; font-weight: 900; color: var(--ink); }
+.rf-why ul { list-style: none; margin: 0; padding: 0 12px 10px; display: grid; gap: 4px; }
+.rf-why li { display: flex; align-items: center; gap: 8px; font-size: 0.86rem; color: var(--ink-body); }
+.rf-why li i { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 0.7rem; font-weight: 900; }
+.rf-why li.ok i { background: color-mix(in srgb, var(--mint) 18%, transparent); color: var(--mint); }
+.rf-why li.no { color: var(--ink-muted); }
+.rf-why li.no i { background: color-mix(in srgb, var(--ink-muted) 14%, transparent); color: var(--ink-muted); }
+.rf-why li em { margin-left: auto; font-style: normal; font-size: 0.74rem; font-weight: 800; color: var(--ink-muted); }

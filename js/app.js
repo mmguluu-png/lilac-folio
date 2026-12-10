@@ -684,24 +684,47 @@
   }
 
   // ---------- Discover: today's find + theme trails ----------
-  function dayNumberPT() {
-    const pt = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
-    return Math.floor(Date.UTC(pt.getFullYear(), pt.getMonth(), pt.getDate()) / 86400000);
+  // Find score (0–100) from live data. The highest scorer you don't already own becomes Today's find.
+  function scoreFind(sym) {
+    const q = QUOTES[sym] || {};
+    const checks = [];
+    let score = 0;
+    const add = (pts, max, ok, text) => { score += pts; checks.push({ ok, pts: Math.round(pts), max, text }); };
+    const above200 = q.price != null && q.sma200 != null && q.price > q.sma200;
+    add(above200 ? 25 : 0, 25, above200, above200 ? 'Above its 200-day trend line' : 'Below its 200-day trend line');
+    const above50 = q.price != null && q.sma50 != null && q.price > q.sma50;
+    add(above50 ? 10 : 0, 10, above50, above50 ? 'Above its 50-day line too' : 'Below its 50-day line');
+    const r = q.rsi14;
+    const rPts = r == null ? 0 : r >= 40 && r <= 65 ? 20 : (r >= 30 && r < 40) || (r > 65 && r <= 70) ? 10 : 0;
+    add(rPts, 20, rPts === 20, r == null ? 'No RSI yet' : r > 70 ? `RSI ${r.toFixed(0)}, overheated` : r < 30 ? `RSI ${r.toFixed(0)}, very cold` : `RSI ${r.toFixed(0)}, ${rPts === 20 ? 'not overheated' : 'getting stretched'}`);
+    const y = q.year1Pct;
+    const yPts = y == null ? 0 : (Math.max(0, Math.min(40, y)) / 40) * 20;
+    add(yPts, 20, y != null && y > 0, y == null ? 'No 1-year data' : `${pctTxt(y)} over 1 year`);
+    const d = q.drawdownPct;
+    const dPts = d == null ? 0 : d <= -5 && d >= -20 ? 15 : (d < -3 && d > -5) || (d < -20 && d >= -30) ? 8 : 0;
+    add(dPts, 15, dPts === 15, d == null ? 'No high/low data' : d > -3 ? 'Right at its high (no pullback)' : d < -30 ? `${Math.abs(d).toFixed(0)}% below its high, a deep fall` : `${Math.abs(d).toFixed(0)}% below its high, a pullback`);
+    const c = q.bars && q.bars.c;
+    const w = c && c.length > 6 && c[c.length - 6] ? (c[c.length - 1] / c[c.length - 6] - 1) * 100 : null;
+    const calm = w != null && Math.abs(w) < 8;
+    add(calm ? 10 : 0, 10, calm, w == null ? 'No weekly data' : calm ? 'Calm week, no frenzy' : `Wild week (${pctTxt(w, 0)} in 5 days)`);
+    return { score: Math.round(score), checks };
   }
-  function findIndexToday() {
-    const n = (window.LILAC_FINDS || []).length;
-    return n ? ((dayNumberPT() % n) + n) % n : 0;
+  function rankedFinds() {
+    return (window.LILAC_FINDS || [])
+      .map((f) => ({ ...f, owned: !!(ITEM_MAP[f.sym] && ITEM_MAP[f.sym].owned), ...scoreFind(f.sym) }))
+      .sort((a, b) => (a.owned - b.owned) || (b.score - a.score));
   }
+  function findIndexToday() { return 0; }
   function todaysFind() {
-    const list = window.LILAC_FINDS || [];
-    return list.length ? list[findIndexToday()] : null;
+    const list = rankedFinds();
+    return list.length ? list[0] : null;
   }
   const pctTxt = (v, d = 0) => (v == null || isNaN(v) ? '—' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(d)}%`);
   const pctCls = (v) => (v == null ? '' : v >= 0 ? 'pos' : 'neg');
 
   function renderFindCard() {
     const el = document.getElementById('findCard');
-    const list = window.LILAC_FINDS || [];
+    const list = rankedFinds();
     if (!el || !list.length) return;
     const today = findIndexToday();
     if (state.findIdx == null) state.findIdx = today;
@@ -732,9 +755,16 @@
           <span><small>From high</small><b class="${pctCls(q.drawdownPct)}">${pctTxt(q.drawdownPct)}</b></span>
           <span class="rf-spark">${roomSparkSVG(q.sparkline)}</span>
         </div>
+        <details class="rf-why" ${i === today ? 'open' : ''}>
+          <summary>
+            <span class="rf-score" style="--fill:${f.score}"><b>${f.score}</b></span>
+            <span>${i === today ? "Why it's today's find" : 'Its score today'}<small>Rank ${i + 1} of ${list.length}${f.owned ? ' · you own it, so it never leads' : ''}</small></span>
+          </summary>
+          <ul>${f.checks.map((ck) => `<li class="${ck.ok ? 'ok' : 'no'}"><i>${ck.ok ? '✓' : '·'}</i>${ck.text}<em>${ck.pts}/${ck.max}</em></li>`).join('')}</ul>
+        </details>
         <div class="room-note"><b>The catch:</b> ${f.catch}</div>
         <div class="rf-foot">
-          <span class="rf-count">${i === today ? 'Today' : 'Find'} · ${i + 1} / ${list.length}</span>
+          <span class="rf-count">${i === today ? 'Top score today' : `#${i + 1} today`}</span>
           ${i !== today ? '<button class="room-link" id="findToday">Back to today</button>' : ''}
           <button class="room-link room-link-solid" onclick="window.openTickerModal('${f.sym}')">Open chart ›</button>
         </div>
