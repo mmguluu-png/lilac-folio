@@ -641,3 +641,41 @@ body.theme-twilight .room-w-ic { background: var(--lilac-box); }
   .room-since { margin: 10px 10px 0; font-size: 0.8rem; gap: 6px; }
   .room-since-k { width: 100%; }
 }
+
+/* ---------- What to do today ---------- */
+.room-todo {
+  margin: 12px 18px 0; padding: 12px 14px 10px; border-radius: 20px;
+  background: var(--card-bg); box-shadow: 0 0 0 1.5px var(--gold), var(--shadow-room);
+}
+.room-todo.is-calm { box-shadow: 0 0 0 1px var(--border-warm), var(--shadow-room); }
+.room-todo-top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.room-todo-k { font-family: var(--font-display); font-weight: 800; font-size: 1.02rem; color: var(--ink); }
+.room-todo-jp { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.1em; color: var(--gold-label); }
+.room-todo-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 8px 10px; border-radius: 14px; margin-top: 6px; font-size: 0.92rem; line-height: 1.45;
+  color: var(--ink-body); background: color-mix(in srgb, var(--tone, var(--lilac)) 12%, transparent);
+}
+.room-todo-row:first-of-type { margin-top: 0; }
+button.room-todo-row:hover { background: color-mix(in srgb, var(--tone, var(--lilac)) 20%, transparent); }
+.room-todo-row b { color: var(--ink); font-weight: 800; }
+.room-todo-row i {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-style: normal; font-size: 0.9rem; background: var(--card-bg); box-shadow: 0 0 0 1px var(--border-warm);
+  color: var(--tone, var(--lilac));
+}
+.room-todo-row span { flex: 1; min-width: 0; }
+.room-todo-row em { font-style: normal; font-weight: 900; color: var(--gold-label); }
+.room-todo-row.tone-mint { --tone: var(--mint); }
+.room-todo-row.tone-gold { --tone: var(--gold); }
+.room-todo-row.tone-coral { --tone: var(--coral); }
+.room-todo-row.tone-lilac { --tone: var(--lilac); }
+.room-todo-more { display: block; margin-top: 6px; font-size: 0.78rem; font-weight: 700; color: var(--ink-muted); }
+.room-todo-how { margin-top: 8px; font-size: 0.8rem; color: var(--ink-muted); }
+.room-todo-how summary { cursor: pointer; font-weight: 800; color: var(--gold-label); width: max-content; }
+.room-todo-how ol { margin: 6px 0 4px 18px; padding: 0; line-height: 1.6; }
+.room-todo-how p { margin: 0; font-style: italic; }
+@media (max-width: 600px) {
+  .room-todo { margin: 10px 10px 0; padding: 10px 11px 9px; }
+  .room-todo-row { font-size: 0.86rem; padding: 7px 8px; }
+}

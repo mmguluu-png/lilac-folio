@@ -345,6 +345,48 @@
     const avgMove = moves.length ? moves.reduce((a, m) => a + m.p, 0) / moves.length : null;
     const best = moves.length ? moves.reduce((a, m) => (m.p > a.p ? m : a)) : null;
     const worst = moves.length ? moves.reduce((a, m) => (m.p < a.p ? m : a)) : null;
+    // "What to do today": fixed rules checked in order (signals to look at, not advice).
+    const vixPrev = vix && vix.prevClose != null ? Number(vix.prevClose) : null;
+    const vixJump = vixPrev ? ((vixVal - vixPrev) / vixPrev) * 100 : 0;
+    const rsiOf = (s) => (QUOTES[s] && QUOTES[s].rsi14 != null ? Number(QUOTES[s].rsi14) : null);
+    const todo = [];
+    if (vixVal >= 30 || vixJump >= 20) {
+      todo.push({ tone: 'coral', ic: '☂', html: `<b>Jumpy market</b> — VIX ${vixVal.toFixed(0)}${vixJump >= 20 ? ` (+${vixJump.toFixed(0)}% today)` : ''}. Big swings are normal; no need to react.` });
+    }
+    rhSyms.filter((s) => rsiOf(s) != null && rsiOf(s) < 30).sort((a, b) => rsiOf(a) - rsiOf(b)).forEach((s) => {
+      todo.push({ tone: 'lilac', ic: '❄', sym: s, html: `<b>${s} is cold</b> (RSI ${rsiOf(s).toFixed(0)}) — near a buy zone. Check why it fell first.` });
+    });
+    moves.filter((m) => m.p <= -5 && !(rsiOf(m.s) < 30)).sort((a, b) => a.p - b.p).forEach((m) => {
+      todo.push({ tone: 'gold', ic: '▼', sym: m.s, html: `<b>${m.s} fell ${Math.abs(m.p).toFixed(1)}%</b> today — read the news before reacting.` });
+    });
+    rhSyms.filter((s) => rsiOf(s) != null && rsiOf(s) > 70).sort((a, b) => rsiOf(b) - rsiOf(a)).forEach((s) => {
+      todo.push({ tone: 'gold', ic: '↑', sym: s, html: `<b>${s} is running hot</b> (RSI ${rsiOf(s).toFixed(0)}) — no need to chase.` });
+    });
+    const todoShown = todo.slice(0, 3);
+    const todoHTML = `
+      <div class="room-todo ${todoShown.length ? '' : 'is-calm'}">
+        <div class="room-todo-top">
+          <span class="room-todo-k">What to do today</span>
+          <span class="room-todo-jp">きょうのこと</span>
+        </div>
+        ${todoShown.length ? todoShown.map((t) => `
+          <${t.sym ? `button onclick="window.openTickerModal('${t.sym}')"` : 'div'} class="room-todo-row tone-${t.tone}">
+            <i>${t.ic}</i><span>${t.html}</span>${t.sym ? '<em>›</em>' : ''}
+          </${t.sym ? 'button' : 'div'}>`).join('') + (todo.length > 3 ? `<small class="room-todo-more">Also: ${todo.slice(3).map((t) => t.sym || 'VIX').join(', ')}</small>` : '') : `
+          <div class="room-todo-row tone-mint"><i>✓</i><span><b>Nothing to do — stay the course.</b> All 20 are in their normal range.</span></div>`}
+        <details class="room-todo-how">
+          <summary>How it decides</summary>
+          <ol>
+            <li>VIX 30+ or jumps 20% in a day → jumpy market, don't react.</li>
+            <li>RSI under 30 → cold, near a buy zone. Check why first.</li>
+            <li>Down 5%+ in a day → read the news first.</li>
+            <li>RSI over 70 → running hot, don't chase.</li>
+            <li>None of these → nothing to do.</li>
+          </ol>
+          <p>Signals to look at, not advice. You make the call.</p>
+        </details>
+      </div>`;
+
     const sinceHTML = avgMove == null ? '' : `
       <div class="room-since">
         <span class="room-since-k">Since yesterday</span>
@@ -424,6 +466,7 @@
             <span class="room-stat-txt"><b>${greenCnt}/${totalCnt} up</b><small>your 20</small></span>
           </button>
         </div>
+        ${todoHTML}
         ${sinceHTML}
       `;
       const spxBtn = stageEl.querySelector('[data-goto-chart]');
