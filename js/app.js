@@ -455,8 +455,10 @@
             </button>
           </div>
           ${heroFind ? `<button class="room-frame room-find" data-goto-find aria-label="Today's find: ${heroFind.sym}">
-            <img class="room-sticker" src="${heroFind.sticker}" alt="" />
-            <span class="room-find-tag"><small>Today's find</small><b>${heroFind.sym}</b></span>
+            <span class="room-find-k">Today's find</span>
+            <b class="room-find-sym ${heroFind.sym.length > 4 ? 'is-long' : ''}">${heroFind.sym}</b>
+            <span class="room-find-jp">${((window.LILAC_THEMES || []).find((t) => t.id === heroFind.theme) || {}).jp || 'はっけん'}</span>
+            <span class="room-find-go">see why ›</span>
           </button>` : `<div class="room-frame"><img class="room-sticker" src="${skyMascot}" alt="" /></div>`}
         </div>
         <div class="room-slip">

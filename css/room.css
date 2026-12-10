@@ -681,18 +681,24 @@ button.room-todo-row:hover { background: color-mix(in srgb, var(--tone, var(--li
 }
 
 /* ---------- Today's find (replaces the mascot in the hero) ---------- */
-.room-find { cursor: pointer; padding-bottom: 18px; }
-.room-find img { width: 84px; height: 84px; }
-.room-find-tag {
-  position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%) rotate(-5deg);
-  display: flex; flex-direction: column; align-items: center; line-height: 1.05;
-  padding: 4px 12px 5px; border-radius: 12px; background: var(--card-bg); white-space: nowrap;
-  box-shadow: var(--ring-gold), 0 6px 12px -6px rgba(88, 56, 120, 0.5);
+.room-find {
+  cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: radial-gradient(90% 70% at 50% 0%, #FFF8F1, transparent 75%), linear-gradient(170deg, #FBF2F7, #EFE4F8);
 }
-.room-find-tag small { font-size: 0.6rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold-label); }
-.room-find-tag b { font-family: var(--font-display); font-size: 1.02rem; font-weight: 800; color: var(--ink); }
-.room-find:hover .room-find-tag { box-shadow: 0 0 0 2px var(--gold), 0 6px 12px -6px rgba(88, 56, 120, 0.5); }
-
+body.theme-twilight .room-find { background: linear-gradient(170deg, #3A2E50, #2C2340); }
+.room-find-k { font-size: 0.6rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-label); }
+.room-find-sym {
+  font-family: var(--font-display); font-weight: 800; font-size: 2.35rem; line-height: 1; letter-spacing: 0.02em;
+  background: var(--foil); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.7));
+}
+.room-find-sym.is-long { font-size: 1.9rem; }
+.room-find-jp { font-family: var(--font-display); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.18em; color: var(--ink-muted); }
+.room-find-go {
+  margin-top: 6px; font-size: 0.68rem; font-weight: 800; color: var(--gold-label);
+  padding: 2px 9px; border-radius: 999px; box-shadow: 0 0 0 1px var(--border-strong);
+}
+.room-find:hover .room-find-go { background: var(--foil); color: #fff; box-shadow: none; }
 /* ---------- Discover: find card + theme explorer ---------- */
 .room-find-card, .room-theme {
   padding: 16px 18px 14px; border-radius: 26px; background: var(--card-bg);
@@ -772,8 +778,9 @@ body.theme-twilight .rf-st { background: var(--lilac-box); }
 .rth-fine { margin: 8px 0 0; font-size: 0.78rem; font-style: italic; color: var(--ink-muted); }
 
 @media (max-width: 600px) {
-  .room-find img { width: 64px; height: 64px; }
-  .room-find-tag b { font-size: 0.9rem; }
+  .room-find-sym { font-size: 1.85rem; }
+  .room-find-sym.is-long { font-size: 1.5rem; }
+  .room-find-go { margin-top: 4px; }
   .room-find-card, .room-theme { padding: 14px 14px 12px; border-radius: 22px; }
   .rf-st { width: 52px; height: 52px; }
   .rf-st img { width: 38px; height: 38px; }
