@@ -96,12 +96,19 @@
       <div class="room-mini">
         <div class="room-mini-txt">
           <span class="room-chip">はっけん · Discover</span>
-          <h1>Outside your bubble</h1>
+          <h1>Find something new</h1>
         </div>
         <div class="room-frame room-frame-sm"><img class="room-sticker" src="./assets/stickers/discovery/gift_discovery.png" alt="" /></div>
       </div>
 
-      <div class="room-head"><h2>Fresh ideas</h2><span class="jp">あたらしい</span><span class="rule"></span></div>
+      <div class="room-head"><h2>Today's find</h2><span class="jp">きょうのはっけん</span><span class="rule"></span></div>
+      <div id="findCard"></div>
+
+      <div class="room-head"><h2>Explore a theme</h2><span class="jp">テーマ</span><span class="rule"></span></div>
+      <div id="themeChips" class="room-theme-chips"></div>
+      <div id="themePanel"></div>
+
+      <div class="room-head"><h2>This week's six</h2><span class="jp">あたらしい</span><span class="rule"></span></div>
       <p class="room-stamp" id="nonAiStamp">Updating 2×/week…</p>
       <div id="discoveryGrid" class="room-tgrid"></div>
 
@@ -250,7 +257,8 @@
   </div>
 
   <script src="./data/live_market.js?v=25"></script>
-  <script src="./data/curated_research.js?v=25"></script>  <script src="./js/charts.js?v=25"></script>
+  <script src="./data/curated_research.js?v=25"></script>
+  <script src="./data/discover_themes.js?v=25"></script>  <script src="./js/charts.js?v=25"></script>
   <script src="./js/app.js?v=25"></script>
 </body>
 </html>

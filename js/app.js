@@ -437,6 +437,7 @@
         <path d="M-10,262 C80,248 170,258 250,250 C320,243 370,246 410,252 L410,300 L-10,300 Z" fill="url(#rhH3)" class="rh-shadow"/>
       </svg>`;
 
+    const heroFind = todaysFind();
     if (stageEl) {
       stageEl.innerHTML = `
         <div class="room-hero sky-${skyMode}">
@@ -453,7 +454,10 @@
               <span class="${spxPct >= 0 ? 'pos' : 'neg'}">${fmtPct(spxPct)}</span>
             </button>
           </div>
-          <div class="room-frame"><img class="room-sticker" src="${skyMascot}" alt="" /></div>
+          ${heroFind ? `<button class="room-frame room-find" data-goto-find aria-label="Today's find: ${heroFind.sym}">
+            <img class="room-sticker" src="${heroFind.sticker}" alt="" />
+            <span class="room-find-tag"><small>Today's find</small><b>${heroFind.sym}</b></span>
+          </button>` : `<div class="room-frame"><img class="room-sticker" src="${skyMascot}" alt="" /></div>`}
         </div>
         <div class="room-slip">
           <button class="room-stat" data-open-macro="vix">
@@ -469,6 +473,12 @@
         ${todoHTML}
         ${sinceHTML}
       `;
+      const findBtn = stageEl.querySelector('[data-goto-find]');
+      if (findBtn) findBtn.onclick = () => {
+        state.findIdx = null;
+        renderDiscover();
+        switchTab('discover');
+      };
       const spxBtn = stageEl.querySelector('[data-goto-chart]');
       if (spxBtn) spxBtn.onclick = () => {
         state.homeChartSym = '^GSPC';
@@ -671,7 +681,128 @@
     `;
   }
 
+  // ---------- Discover: today's find + theme trails ----------
+  function dayNumberPT() {
+    const pt = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
+    return Math.floor(Date.UTC(pt.getFullYear(), pt.getMonth(), pt.getDate()) / 86400000);
+  }
+  function findIndexToday() {
+    const n = (window.LILAC_FINDS || []).length;
+    return n ? ((dayNumberPT() % n) + n) % n : 0;
+  }
+  function todaysFind() {
+    const list = window.LILAC_FINDS || [];
+    return list.length ? list[findIndexToday()] : null;
+  }
+  const pctTxt = (v, d = 0) => (v == null || isNaN(v) ? '—' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(d)}%`);
+  const pctCls = (v) => (v == null ? '' : v >= 0 ? 'pos' : 'neg');
+
+  function renderFindCard() {
+    const el = document.getElementById('findCard');
+    const list = window.LILAC_FINDS || [];
+    if (!el || !list.length) return;
+    const today = findIndexToday();
+    if (state.findIdx == null) state.findIdx = today;
+    const i = ((state.findIdx % list.length) + list.length) % list.length;
+    const f = list[i];
+    const it = ITEM_MAP[f.sym] || {};
+    const q = QUOTES[f.sym] || {};
+    const theme = (window.LILAC_THEMES || []).find((t) => t.id === f.theme);
+    el.innerHTML = `
+      <article class="room-find-card">
+        <div class="rf-top">
+          <span class="rf-st"><img src="${f.sticker}" alt="" /></span>
+          <div class="rf-id">
+            ${theme ? `<button class="rf-theme" data-theme-go="${theme.id}">${theme.name} · ${theme.jp}</button>` : ''}
+            <b>${f.sym}${it.owned ? ' <i class="rf-own">you own</i>' : ''}</b>
+            <small>${it.name || ''}</small>
+          </div>
+          <div class="room-arrows">
+            <button class="room-arrow" id="findPrev" aria-label="Previous find">‹</button>
+            <button class="room-arrow" id="findNext" aria-label="Next find">›</button>
+          </div>
+        </div>
+        <h3 class="rf-hook">${f.hook}</h3>
+        <p class="rf-story">${f.story}</p>
+        <div class="rf-stats">
+          <span><small>Price</small><b>${q.price != null ? '$' + Number(q.price).toFixed(2) : '—'}</b></span>
+          <span><small>1 year</small><b class="${pctCls(q.year1Pct)}">${pctTxt(q.year1Pct)}</b></span>
+          <span><small>From high</small><b class="${pctCls(q.drawdownPct)}">${pctTxt(q.drawdownPct)}</b></span>
+          <span class="rf-spark">${roomSparkSVG(q.sparkline)}</span>
+        </div>
+        <div class="room-note"><b>The catch:</b> ${f.catch}</div>
+        <div class="rf-foot">
+          <span class="rf-count">${i === today ? 'Today' : 'Find'} · ${i + 1} / ${list.length}</span>
+          ${i !== today ? '<button class="room-link" id="findToday">Back to today</button>' : ''}
+          <button class="room-link room-link-solid" onclick="window.openTickerModal('${f.sym}')">Open chart ›</button>
+        </div>
+      </article>`;
+    document.getElementById('findPrev').onclick = () => { state.findIdx = i - 1; renderFindCard(); };
+    document.getElementById('findNext').onclick = () => { state.findIdx = i + 1; renderFindCard(); };
+    const back = document.getElementById('findToday');
+    if (back) back.onclick = () => { state.findIdx = today; renderFindCard(); };
+    const tg = el.querySelector('[data-theme-go]');
+    if (tg) tg.onclick = () => {
+      state.themeId = tg.dataset.themeGo;
+      renderThemes();
+      document.getElementById('themeChips').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  }
+
+  function themeRowHTML(sym, kind) {
+    const it = ITEM_MAP[sym] || {};
+    const q = QUOTES[sym] || {};
+    return `
+      <button class="rt-row" onclick="window.openTickerModal('${sym}')">
+        <span class="rt-sym"><b>${sym}${it.owned ? ' <i class="rf-own">★</i>' : ''}</b><small>${it.name || ''}</small></span>
+        <span class="rt-spark">${roomSparkSVG(q.sparkline)}</span>
+        <span class="rt-num"><small>1 yr</small><b class="${pctCls(q.year1Pct)}">${pctTxt(q.year1Pct)}</b></span>
+        <span class="rt-num rt-hi"><small>from high</small><b class="${pctCls(q.drawdownPct)}">${pctTxt(q.drawdownPct)}</b></span>
+      </button>`;
+  }
+
+  function renderThemes() {
+    const chipsEl = document.getElementById('themeChips');
+    const panelEl = document.getElementById('themePanel');
+    const themes = window.LILAC_THEMES || [];
+    if (!chipsEl || !panelEl || !themes.length) return;
+    if (!state.themeId) {
+      const f = todaysFind();
+      state.themeId = (f && f.theme) || themes[0].id;
+    }
+    const t = themes.find((x) => x.id === state.themeId) || themes[0];
+    const scroll = chipsEl.scrollLeft;
+    chipsEl.innerHTML = themes.map((x) => `
+      <button class="room-theme-chip ${x.id === t.id ? 'on' : ''}" data-theme="${x.id}">
+        <img src="${x.sticker}" alt="" /><span>${x.name}</span>
+      </button>`).join('');
+    chipsEl.scrollLeft = scroll;
+    chipsEl.querySelectorAll('[data-theme]').forEach((b) => {
+      b.onclick = () => { state.themeId = b.dataset.theme; renderThemes(); };
+    });
+    const bq = QUOTES[t.basket] || {};
+    panelEl.innerHTML = `
+      <article class="room-theme">
+        <div class="rth-top">
+          <span class="rf-st"><img src="${t.sticker}" alt="" /></span>
+          <div>
+            <span class="rth-jp">${t.jp}</span>
+            <h3 class="rf-hook">${t.hook}</h3>
+          </div>
+        </div>
+        <p class="rf-story">${t.why}</p>
+        <div class="rth-label">${t.basketLabel || 'Easy way in · one basket'}</div>
+        ${themeRowHTML(t.basket, 'basket')}
+        <div class="rth-label">Single companies · bigger swings</div>
+        ${t.picks.map((s) => themeRowHTML(s, 'pick')).join('')}
+        <div class="room-note"><b>The catch:</b> ${t.catch}</div>
+        <p class="rth-fine">Ideas to explore, not advice. ${bq.year1Pct != null && !t.basketLabel ? `The ${t.basket} basket is ${pctTxt(bq.year1Pct)} over a year.` : ''}</p>
+      </article>`;
+  }
+
   function renderDiscover() {
+    renderFindCard();
+    renderThemes();
     const discEl = document.getElementById('discoveryGrid');
     const nonAiStamp = document.getElementById('nonAiStamp');
     const liveIdeas = LIVE.freshNonAiIdeas && Array.isArray(LIVE.freshNonAiIdeas.items) && LIVE.freshNonAiIdeas.items.length
