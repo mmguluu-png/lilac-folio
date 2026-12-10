@@ -492,8 +492,6 @@
       };
     });
 
-    renderLessonCard();
-
     // BLOCK 2: Instagram-Story Swipeable Carousel (Top 3 Stories, 1 at a time!)
     renderStoryCarousel();
 
@@ -521,50 +519,6 @@
             `).join('')}
           </div>`;
     }
-  }
-
-  // One lesson per day (same card all day, Pacific time), with ‹ › to peek at others.
-  function lessonIndexForToday(n) {
-    const pt = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
-    const dayNum = Math.floor(Date.UTC(pt.getFullYear(), pt.getMonth(), pt.getDate()) / 86400000);
-    return ((dayNum % n) + n) % n;
-  }
-  function renderLessonCard() {
-    const el = document.getElementById('lessonCard');
-    const list = window.LILAC_LESSONS || [];
-    if (!el || !list.length) return;
-    const today = lessonIndexForToday(list.length);
-    if (state.lessonIdx == null) state.lessonIdx = today;
-    const i = ((state.lessonIdx % list.length) + list.length) % list.length;
-    const L = list[i];
-    const canSee = L.see && ITEM_MAP[L.see];
-    el.innerHTML = `
-      <article class="room-lesson">
-        <div class="rl-top">
-          <span class="rl-st"><img src="${L.sticker}" alt="" /></span>
-          <div class="rl-word">
-            <span class="rl-jp">${L.jp}</span>
-            <span class="rl-kana">${L.kana}</span>
-          </div>
-          <div class="room-arrows">
-            <button class="room-arrow" id="lessonPrev" aria-label="Previous lesson">‹</button>
-            <button class="room-arrow" id="lessonNext" aria-label="Next lesson">›</button>
-          </div>
-        </div>
-        <h3 class="rl-term">${L.term}</h3>
-        <p class="rl-def">${L.define}</p>
-        <div class="room-note">${L.example}</div>
-        <div class="rl-foot">
-          <span class="rl-count">${i === today ? 'Today' : 'Lesson'} · ${i + 1} / ${list.length}</span>
-          ${i !== today ? `<button class="room-link" id="lessonToday">Back to today</button>` : ''}
-          ${canSee ? `<button class="room-link" onclick="window.openTickerModal('${L.see}')">See it on ${L.see} ›</button>` : ''}
-        </div>
-      </article>
-    `;
-    document.getElementById('lessonPrev').onclick = () => { state.lessonIdx = i - 1; renderLessonCard(); };
-    document.getElementById('lessonNext').onclick = () => { state.lessonIdx = i + 1; renderLessonCard(); };
-    const back = document.getElementById('lessonToday');
-    if (back) back.onclick = () => { state.lessonIdx = today; renderLessonCard(); };
   }
 
   function renderStoryCarousel() {

@@ -637,36 +637,7 @@ body.theme-twilight .room-w-ic { background: var(--lilac-box); }
 .room-since-tk i.up { color: var(--mint); }
 .room-since-tk i.down { color: var(--coral); }
 
-/* ---------- Daily lesson card ---------- */
-.room-lesson {
-  position: relative; padding: 16px 18px 14px; border-radius: 26px;
-  background: radial-gradient(70% 80% at 100% 0%, color-mix(in srgb, #F8D9E5 70%, transparent), transparent 70%), var(--card-bg);
-  box-shadow: 0 0 0 1px var(--border-warm), var(--shadow-room);
-}
-body.theme-twilight .room-lesson { background: var(--card-bg); }
-.rl-top { display: flex; align-items: center; gap: 14px; }
-.rl-st {
-  flex: none; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center;
-  background: linear-gradient(160deg, var(--blush), var(--lilac-soft)); box-shadow: var(--ring-gold);
-}
-body.theme-twilight .rl-st { background: var(--lilac-box); }
-.rl-st img { width: 44px; height: 44px; object-fit: contain; }
-.rl-word { flex: 1; min-width: 0; line-height: 1.15; }
-.rl-jp {
-  display: block; font-family: var(--font-display); font-weight: 800; font-size: 1.9rem;
-  background: var(--foil); -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.rl-kana { display: block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; color: var(--gold-label); margin-top: 4px; }
-.rl-term { font-family: var(--font-display); font-weight: 800; font-size: 1.22rem; color: var(--ink); margin: 12px 0 4px; }
-.rl-def { font-size: 0.98rem; line-height: 1.6; color: var(--ink-body); }
-.rl-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.rl-count { font-size: 0.8rem; font-weight: 700; color: var(--ink-muted); margin-right: auto; }
-
 @media (max-width: 600px) {
   .room-since { margin: 10px 10px 0; font-size: 0.8rem; gap: 6px; }
   .room-since-k { width: 100%; }
-  .room-lesson { padding: 14px 14px 12px; border-radius: 22px; }
-  .rl-st { width: 50px; height: 50px; }
-  .rl-st img { width: 36px; height: 36px; }
-  .rl-jp { font-size: 1.55rem; }
 }
