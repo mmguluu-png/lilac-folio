@@ -1715,9 +1715,9 @@
     }
   });
 
-  // Cozy Soft-Dim (default) vs Evening Twilight Toggle
+  // Evening Twilight (default since v25) vs Cozy Soft toggle. New key so every device starts in Twilight once.
   function initThemeToggle() {
-    const saved = localStorage.getItem('lilac_folio_theme') || 'cozy';
+    const saved = localStorage.getItem('lilac_folio_theme_v25') || 'twilight';
     const apply = (mode) => {
       document.body.classList.toggle('theme-twilight', mode === 'twilight');
       const icon = document.getElementById('themeToggleIcon');
@@ -1726,7 +1726,7 @@
         icon.textContent = mode === 'twilight' ? '🌙' : '🌤️';
         txt.textContent = mode === 'twilight' ? 'Twilight' : 'Cozy';
       }
-      localStorage.setItem('lilac_folio_theme', mode);
+      localStorage.setItem('lilac_folio_theme_v25', mode);
     };
     apply(saved);
     const btn = document.getElementById('themeToggleBtn');
