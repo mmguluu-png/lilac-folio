@@ -445,13 +445,13 @@
       const q = m.quoteKey ? QUOTES[m.quoteKey] : null;
       const val = q ? (m.id === 'tnx' ? `${q.price.toFixed(2)}%` : q.price.toLocaleString('en-US', { maximumFractionDigits: 2 })) : m.fallbackVal;
       return `
-        <button class="room-w tone-${m.statusTone || 'lilac'}" data-macro="${m.id}" title="${m.status || ''}">
-          <img src="${m.sticker}" alt="" />
+        <button class="room-w tone-${m.statusTone || 'lilac'}" data-macro="${m.id}">
+          <span class="room-w-ic"><img src="${m.sticker}" alt="" /></span>
           <span class="room-w-txt">
             <small>${m.label}</small>
             <b>${val}</b>
           </span>
-          <span class="room-w-dot" aria-hidden="true"></span>
+          ${m.status ? `<span class="room-w-mood"><i></i>${m.status}</span>` : ''}
         </button>
       `;
     }).join('');
