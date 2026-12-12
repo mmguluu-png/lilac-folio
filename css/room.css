@@ -357,11 +357,12 @@ body.theme-twilight .room-note { background: var(--bar-box-bg); }
   box-shadow: 0 0 0 1px var(--border-warm), var(--shadow-room);
 }
 .room-chips {
-  display: flex; align-items: center; gap: 6px;
-  overflow-x: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; gap: 8px;
   padding: 2px 2px 10px; margin-bottom: 6px;
   border-bottom: 1px solid var(--border-warm);
 }
+.room-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.room-chip-row .room-chip-grp { width: 4.6em; padding: 0; }
 .room-chips::-webkit-scrollbar { display: none; }
 .room-chip-grp {
   flex: none; font-size: 0.72rem; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase;

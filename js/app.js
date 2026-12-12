@@ -1005,11 +1005,14 @@
 
     const keepScroll = tabsEl.scrollLeft;
     const shortGroup = ['Market', 'ETFs', 'Stocks'];
+    // One row per group (Market / ETFs / Stocks), buttons wrap, so every button is visible without sideways scrolling.
     tabsEl.innerHTML = HOME_CHART_GROUPS.map((grp, gi) => `
-      <span class="room-chip-grp">${shortGroup[gi] || ''}</span>
-      ${grp.items.map((p) => `
-        <button class="room-chip-btn ${state.homeChartSym === p.sym ? 'on' : ''}" data-hcs="${p.sym}">${p.label}</button>
-      `).join('')}
+      <div class="room-chip-row">
+        <span class="room-chip-grp">${shortGroup[gi] || ''}</span>
+        ${grp.items.map((p) => `
+          <button class="room-chip-btn ${state.homeChartSym === p.sym ? 'on' : ''}" data-hcs="${p.sym}">${p.label}</button>
+        `).join('')}
+      </div>
     `).join('');
     tabsEl.scrollLeft = keepScroll;
 
